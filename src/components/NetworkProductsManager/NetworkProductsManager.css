@@ -1,0 +1,172 @@
+.link-form {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 25px;
+  background-color: #f8f9fa;
+  padding: 15px;
+  border-radius: 8px;
+  border: 1px solid #e9ecef;
+}
+.link-form select {
+  flex: 1;
+  padding: 10px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+}
+.link-btn {
+  background-color: #007bff;
+  font-weight: bold;
+}
+
+/* КАРТКА ВИБОРУ МЕРЕЖІ */
+.network-selector-card {
+  background-color: #fff;
+  border: 2px solid #007bff;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 25px;
+  box-shadow: 0 4px 12px rgba(0, 123, 255, 0.1);
+}
+
+.selector-label {
+  display: block;
+  font-size: 16px;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 10px;
+}
+
+.network-select-big {
+  width: 100%;
+  padding: 12px 15px;
+  font-size: 16px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  cursor: pointer;
+  background-color: #f8f9fa;
+}
+
+.network-stats {
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px solid #eee;
+  color: #555;
+  font-size: 14px;
+}
+
+/* РОБОЧА ЗОНА */
+.empty-state {
+  text-align: center;
+  padding: 50px 20px;
+  background-color: #f8f9fa;
+  border: 2px dashed #ccc;
+  border-radius: 8px;
+  color: #666;
+  font-size: 16px;
+}
+
+.workspace-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #eee;
+}
+
+.workspace-header h3 {
+  margin: 0;
+  color: #333;
+}
+
+/* СТИЛІ РЯДКІВ І КНОПОК */
+.row-active {
+  background-color: rgba(40, 167, 69, 0.05); /* Легкий зелений фон для доданих */
+}
+
+.row-inactive {
+  background-color: #fff;
+}
+
+.table-img-small {
+  width: 35px;
+  height: 35px;
+  object-fit: contain;
+  border-radius: 4px;
+  background-color: #fff;
+  border: 1px solid #eee;
+}
+
+.no-img-small {
+  width: 35px;
+  height: 35px;
+  background-color: #e9ecef;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  color: #adb5bd;
+  border-radius: 4px;
+}
+
+.toggle-btn {
+  padding: 8px 15px;
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+  width: 150px;
+}
+
+.btn-add {
+  background-color: #f8f9fa;
+  color: #007bff;
+  border: 1px solid #007bff;
+}
+
+.btn-add:hover {
+  background-color: #007bff;
+  color: white;
+}
+
+.btn-remove {
+  background-color: #28a745;
+  color: white;
+}
+
+.btn-remove:hover {
+  background-color: #dc3545;
+  content: "Відкріпити";
+}
+
+.filters-group {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+}
+
+.search-input {
+  padding: 8px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  font-size: 14px;
+  width: 250px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.search-input:focus {
+  border-color: #007bff;
+  box-shadow: 0 0 0 3px rgba(0,123,255,0.1);
+}
+
+.category-filter {
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #ced4da;
+  background-color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  outline: none;
+}

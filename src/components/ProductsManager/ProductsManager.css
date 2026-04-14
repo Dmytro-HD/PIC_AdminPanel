@@ -1,0 +1,280 @@
+.manager-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.manager-header {
+  display: flex; 
+  justify-content: space-between; 
+  align-items: center; 
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* СТИЛІ КНОПОК */
+.action-btn {
+  padding: 8px 14px; 
+  border: none; 
+  border-radius: 6px; 
+  cursor: pointer; 
+  color: white;
+  font-weight: 600;
+  transition: opacity 0.2s;
+}
+.action-btn:hover { opacity: 0.8; }
+.action-btn.refresh { background-color: #6c757d; }
+.action-btn.add { background-color: #007bff; }
+.action-btn.edit { background-color: #ffc107; color: #000; }
+.action-btn.delete { background-color: #dc3545; }
+.action-btn.save { background-color: #28a745; }
+.action-btn.cancel { background-color: #f8f9fa; color: #333; border: 1px solid #ccc; }
+
+/* ФОРМА (КАРТКА) */
+.form-card {
+  background-color: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+.form-card h3 {
+  margin-top: 0;
+  margin-bottom: 20px;
+  color: #333;
+}
+
+.form-group {
+  margin-bottom: 15px;
+  display: flex;
+  flex-direction: column;
+}
+
+.form-group label {
+  font-weight: 500;
+  margin-bottom: 5px;
+  color: #555;
+  font-size: 14px;
+}
+
+.form-group input {
+  padding: 10px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  font-size: 15px;
+}
+
+.form-row {
+  display: flex;
+  gap: 15px;
+}
+
+.form-row .form-group {
+  flex: 1;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* ТАБЛИЦЯ ТА ФОТО */
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%; 
+  border-collapse: collapse; 
+  text-align: left;
+}
+
+.data-table th, .data-table td {
+  padding: 12px; 
+  border-bottom: 1px solid #eee;
+  vertical-align: middle;
+}
+
+.data-table th { 
+  background-color: #f8f9fa; 
+  color: #555; 
+}
+
+.table-img {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  background-color: #fff;
+  border: 1px solid #eee;
+  border-radius: 6px;
+}
+
+.no-img {
+  width: 50px;
+  height: 50px;
+  background-color: #e9ecef;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: #adb5bd;
+  border-radius: 6px;
+}
+
+.badge {
+  background-color: #e9ecef;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.actions-cell {
+  display: flex;
+  gap: 8px;
+}
+
+/* ПРЕВ'Ю ЗОБРАЖЕННЯ У ФОРМІ */
+.image-input-group {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.image-preview-box {
+  width: 100px;
+  height: 100px;
+  border: 2px dashed #ccc;
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  background-color: #fff;
+  margin-top: 22px; /* вирівнювання з input */
+}
+
+.image-preview-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ПОМИЛКА ВАЛІДАЦІЇ */
+.error-text {
+  color: #dc3545;
+  font-size: 12px;
+  margin-top: 5px;
+  font-weight: 500;
+}
+
+/* Якщо кнопка збереження неактивна (через помилку штрихкоду) */
+.action-btn.save:disabled {
+  background-color: #6c757d;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.image-input-wrapper {
+  flex: 1; /* Змушує обгортку зайняти весь вільний простір зліва від прев'ю */
+  width: 100%;
+}
+
+.wide-input {
+  width: 100%; /* Розтягує сам інпут на всю ширину обгортки */
+  box-sizing: border-box; /* Щоб padding не вилазив за межі */
+}
+
+/* СТИЛІ ДЛЯ ФІЛЬТРУ КАТЕГОРІЙ В ШАПЦІ ТАБЛИЦІ */
+.category-header-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.category-filter {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #ced4da;
+  background-color: #fff;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+  outline: none;
+}
+
+.category-filter:focus {
+  border-color: #80bdff;
+}
+
+/* СТИЛІ ДЛЯ INLINE РЕДАГУВАННЯ (ТАБЛИЦЯ) */
+.editing-row {
+  background-color: #fcf8e3; /* Легкий жовтуватий фон для підсвітки рядка, який редагується */
+  box-shadow: inset 0 0 5px rgba(0,0,0,0.1);
+}
+
+.editing-row td {
+  padding: 8px;
+  vertical-align: top;
+}
+
+.inline-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px;
+  margin-bottom: 6px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.inline-input:focus {
+  border-color: #80bdff;
+  outline: none;
+}
+
+.inline-img-preview {
+  width: 45px;
+  height: 45px;
+  object-fit: contain;
+  margin-top: 5px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  background-color: #fff;
+}
+
+.new-product-card {
+  border-left: 4px solid #007bff; /* Виділяємо форму створення синьою лінією */
+}
+
+/* Змінюємо розташування кнопок в inline-формі */
+.editing-row .actions-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* СТИЛІ ДЛЯ INLINE РЕДАГУВАННЯ (ТАБЛИЦЯ) */
+.inline-edit-wrapper {
+  background-color: #f8f9fa;
+}
+
+.inline-edit-cell {
+  padding: 0 !important; /* Забираємо стандартні відступи таблиці, щоб картка лягла рівно */
+  border-bottom: 2px solid #007bff !important; /* Синя лінія знизу для акценту */
+  border-top: 2px solid #007bff !important;
+}
+
+.inline-form-card {
+  margin: 0;
+  border: none;
+  box-shadow: none; /* Забираємо тінь, бо форма вже всередині таблиці */
+  background-color: transparent;
+  padding: 20px 30px; /* Робимо приємні внутрішні відступи */
+}
