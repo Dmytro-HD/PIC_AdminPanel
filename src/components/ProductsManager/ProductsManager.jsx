@@ -1,17 +1,15 @@
 import { useState, useEffect, useMemo } from 'react';
 import ProductModal from '../ProductModal/ProductModal';
 import { fetchApi } from '../../utils/api';
-import './ProductsManager.css'; // Додамо трохи стилів для сортування
+import './ProductsManager.css'; 
 
 export default function ProductsManager() {
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   
-  // Стани для фільтрації та сортування
   const [filterCategory, setFilterCategory] = useState('Всі');
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
-  // Стани для модального вікна
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentProduct, setCurrentProduct] = useState(null);
 
@@ -32,7 +30,6 @@ export default function ProductsManager() {
 
   useEffect(() => { fetchData(); }, []);
 
-  // Обробники модального вікна
   const openAddModal = () => { setCurrentProduct(null); setIsModalOpen(true); };
   const openEditModal = (product) => { setCurrentProduct(product); setIsModalOpen(true); };
 
@@ -135,14 +132,12 @@ export default function ProductsManager() {
   return (
     <div className="dashboard-card border-0 shadow-sm bg-white rounded-4 p-4 mb-4">
       
-      {/* Верхня панель (уніфікована) */}
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
           <h4 className="mb-1 fw-bold text-dark">База товарів</h4>
           <span className="text-muted small">Всього товарів: {products.length}</span>
         </div>
         
-        {/* Панель інструментів (align-items-center не дасть кнопці розтягнутись) */}
         <div className="d-flex align-items-center gap-3">
           
           <div className="input-group" style={{ width: 'auto' }}>
@@ -163,7 +158,7 @@ export default function ProductsManager() {
             className="btn btn-outline-secondary d-flex align-items-center justify-content-center px-3" 
             onClick={fetchData} 
             title="Оновити"
-            style={{ height: '38px' }} // Фіксуємо висоту, як у select
+            style={{ height: '38px' }} 
           >
             <i className="bi bi-arrow-clockwise"></i>
           </button>
@@ -171,7 +166,7 @@ export default function ProductsManager() {
           <button 
             className="btn btn-primary d-flex align-items-center px-4" 
             onClick={openAddModal}
-            style={{ height: '38px' }} // Фіксуємо висоту
+            style={{ height: '38px' }} 
           >
             <i className="bi bi-plus-lg me-2"></i> Додати товар
           </button>
@@ -185,7 +180,6 @@ export default function ProductsManager() {
         initialData={currentProduct} 
       />
 
-      {/* Таблиця */}
       <div className="table-responsive">
         {isLoading && products.length === 0 ? (
           <div className="text-center py-5">
@@ -197,7 +191,6 @@ export default function ProductsManager() {
               <tr>
                 <th style={{ width: '10%', paddingBottom: '1rem' }}>Фото</th>
                 
-                {/* Сортувальні заголовки */}
                 <th 
                   style={{ width: '35%', paddingBottom: '1rem', cursor: 'pointer' }} 
                   onClick={() => requestSort('name')}
