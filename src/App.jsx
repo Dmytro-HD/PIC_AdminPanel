@@ -59,7 +59,7 @@ function App() {
           element={
             isAuthenticated 
               ? <Navigate to="/" replace /> 
-              : <div className="app-container d-flex align-items-center min-vh-100 bg-light"><Login apiUrl={import.meta.env.BACKEND_API_URL} onLogin={handleLogin} /></div>
+              : <div className="app-container d-flex align-items-center min-vh-100 bg-light"><Login apiUrl={import.meta.env.VITE_BACKEND_API_URL} onLogin={handleLogin} /></div>
           } 
         />
 
