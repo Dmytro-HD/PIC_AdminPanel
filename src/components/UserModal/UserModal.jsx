@@ -1,0 +1,199 @@
+import { useEffect, useState } from 'react';
+import { fetchApi } from '../../utils/api';
+
+export default function UserModal({ isOpen, onClose, onSave, initialData }) {
+  const [formData, setFormData] = useState({
+    name: '',
+    username: '',
+    password: '', 
+    role: 'guest',
+    company: '',
+    networks: []
+  });
+
+  const [availableNetworks, setAvailableNetworks] = useState([]);
+  const [isLoadingNetworks, setIsLoadingNetworks] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      const loadNetworks = async () => {
+        setIsLoadingNetworks(true);
+        try {
+          const res = await fetchApi('/networks');
+          setAvailableNetworks(await res.json());
+        } catch (err) {
+          console.error("Помилка завантаження мереж", err);
+        } finally {
+          setIsLoadingNetworks(false);
+        }
+      };
+      loadNetworks();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (initialData) {
+      setFormData({
+        name: initialData.name || '',
+        username: initialData.username || '',
+        password: '',
+        role: initialData.role || 'guest',
+        company: initialData.company || '',
+        networks: initialData.networks || []
+      });
+    } else {
+      setFormData({ name: '', username: '', password: '', role: 'guest', company: '', networks: [] });
+    }
+  }, [initialData, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
+
+  const handleNetworkToggle = (networkId) => {
+    setFormData(prev => {
+      const isSelected = prev.networks.includes(networkId);
+      if (isSelected) {
+        return { ...prev, networks: prev.networks.filter(id => id !== networkId) };
+      } else {
+        return { ...prev, networks: [...prev.networks, networkId] };
+      }
+    });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!formData.name || !formData.username) return alert("Ім'я та логін є обов'язковими!");
+    
+    if (formData.role === 'user' && !formData.company) {
+      return alert("Користувач з роллю 'user' обов'язково повинен мати прив'язану фірму (company)!");
+    }
+
+    if (!initialData && formData.role !== 'guest' && !formData.password) {
+      return alert("Пароль є обов'язковим для цієї ролі!");
+    }
+
+    const payload = { ...formData };
+    
+    if (formData.role !== 'user' && formData.role !== 'company') payload.company = '';
+    if (formData.role !== 'user') payload.networks = [];
+    
+    if (initialData && !payload.password) {
+      delete payload.password;
+    }
+
+    onSave(initialData ? initialData._id : null, payload);
+  };
+
+  const showCompanyField = ['company', 'user'].includes(formData.role);
+  const showNetworksField = formData.role === 'user';
+
+  return (
+    <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(2px)' }}>
+      <div className="modal-dialog modal-dialog-centered">
+        <div className="modal-content border-0 shadow-lg rounded-4">
+          
+          <div className="modal-header border-bottom-0 pb-0 pt-4 px-4">
+            <h5 className="modal-title fw-bold text-dark">
+              {initialData ? 'Редагувати користувача' : 'Новий користувач'}
+            </h5>
+            <button type="button" className="btn-close shadow-none" onClick={onClose}></button>
+          </div>
+
+          <div className="modal-body px-4 pt-3">
+            <form id="userForm" onSubmit={handleSubmit}>
+              
+              <div className="row mb-3">
+                <div className="col-md-6">
+                  <label className="form-label text-muted small fw-medium mb-1">Повне ім'я *</label>
+                  <input type="text" className="form-control shadow-none bg-light border-0" name="name" value={formData.name} onChange={handleChange} required placeholder="Іван Іваненко" />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label text-muted small fw-medium mb-1">Логін (username) *</label>
+                  <input type="text" className="form-control shadow-none bg-light border-0" name="username" value={formData.username} onChange={handleChange} required placeholder="ivan_admin" />
+                </div>
+              </div>
+
+              <div className="row mb-3">
+                <div className="col-md-6">
+                  <label className="form-label text-muted small fw-medium mb-1">Роль *</label>
+                  <select className="form-select shadow-none bg-light border-0" name="role" value={formData.role} onChange={handleChange} required>
+                    <option value="admin">Admin (Повний доступ)</option>
+                    <option value="company">Company (Доступ до своїх)</option>
+                    <option value="user">User (Менеджер точки)</option>
+                  </select>
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label text-muted small fw-medium mb-1">Пароль {initialData ? '(тільки для зміни)' : '*'}</label>
+                  <input 
+                    type="password" 
+                    className="form-control shadow-none bg-light border-0" 
+                    name="password" 
+                    value={formData.password} 
+                    onChange={handleChange} 
+                    placeholder={initialData ? "Залишити пустим" : "••••••••"}
+                  />
+                </div>
+              </div>
+
+              {/* Умовне поле Company */}
+              {showCompanyField && (
+                <div className="mb-3 p-3 bg-light rounded-3 border">
+                  <label className="form-label text-muted small fw-medium mb-1">Компанія / Фірма {formData.role === 'user' && '*'}</label>
+                  <input 
+                    type="text" 
+                    className="form-control shadow-none bg-white border" 
+                    name="company" 
+                    value={formData.company} 
+                    onChange={handleChange} 
+                    required={formData.role === 'user'} 
+                    placeholder="Назва компанії"
+                  />
+                  {formData.role === 'user' && <div className="form-text mt-1" style={{ fontSize: '0.75rem' }}>Для ролі User це поле є обов'язковим.</div>}
+                </div>
+              )}
+
+              {/* Умовне поле Networks (тільки для User) */}
+              {showNetworksField && (
+                <div className="mb-3 p-3 bg-light rounded-3 border">
+                  <label className="form-label text-muted small fw-medium mb-2">Призначені точки (Мережі)</label>
+                  {isLoadingNetworks ? (
+                    <div className="text-muted small">Завантаження мереж...</div>
+                  ) : availableNetworks.length === 0 ? (
+                    <div className="text-muted small">Мереж ще не створено</div>
+                  ) : (
+                    <div className="network-checkbox-list" style={{ maxHeight: '150px', overflowY: 'auto' }}>
+                      {availableNetworks.map(net => (
+                        <div className="form-check mb-1" key={net._id}>
+                          <input 
+                            className="form-check-input shadow-none" 
+                            type="checkbox" 
+                            id={`net-${net._id}`}
+                            checked={formData.networks.includes(net._id)}
+                            onChange={() => handleNetworkToggle(net._id)}
+                          />
+                          <label className="form-check-label text-dark small" htmlFor={`net-${net._id}`}>
+                            {net.name} {net.address && `(${net.address})`}
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+            </form>
+          </div>
+
+          <div className="modal-footer border-top-0 px-4 pb-4 pt-2">
+            <button type="button" className="btn btn-light text-secondary rounded-pill px-4" onClick={onClose}>Скасувати</button>
+            <button type="submit" form="userForm" className="btn btn-primary rounded-pill px-4">
+              {initialData ? 'Зберегти зміни' : '+ Створити'}
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+}

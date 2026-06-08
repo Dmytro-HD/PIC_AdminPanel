@@ -1,0 +1,244 @@
+import { useState, useEffect, useMemo } from 'react';
+import UserModal from '../UserModal/UserModal';
+import { fetchApi } from '../../utils/api';
+
+export default function UsersManager() {
+  const [users, setUsers] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  // Фільтри та сортування
+  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
+  const [filterRole, setFilterRole] = useState('Всі');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Стан для модального вікна
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+
+  const fetchData = async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetchApi('/users');
+      if (!res.ok) throw new Error("Помилка завантаження користувачів");
+      const data = await res.json();
+      setUsers(data);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchData(); }, []);
+
+  const openAddModal = () => { setCurrentUser(null); setIsModalOpen(true); };
+  const openEditModal = (user) => { setCurrentUser(user); setIsModalOpen(true); };
+
+  const handleSaveUser = async (id, userData) => {
+    try {
+      const method = id ? 'PUT' : 'POST';
+      const endpoint = id ? `/users/${id}` : `/users`;
+      
+      const res = await fetchApi(endpoint, {
+        method: method,
+        body: JSON.stringify(userData)
+      });
+      
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.message || "Помилка збереження користувача");
+      }
+      
+      setIsModalOpen(false);
+      fetchData();
+    } catch (err) { alert(err.message); }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Дійсно видалити цього користувача? Цю дію неможливо скасувати.")) return;
+    try {
+      await fetchApi(`/users/${id}`, { method: 'DELETE' });
+      fetchData();
+    } catch (err) { alert("Помилка видалення"); }
+  };
+
+  // Розумна фільтрація, пошук та сортування
+  const processedUsers = useMemo(() => {
+    let result = [...users];
+
+    // Пошук
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(u => 
+        (u.name && u.name.toLowerCase().includes(q)) ||
+        (u.username && u.username.toLowerCase().includes(q)) ||
+        (u.company && u.company.toLowerCase().includes(q))
+      );
+    }
+
+    // Фільтр за роллю
+    if (filterRole !== 'Всі') {
+      result = result.filter(u => u.role === filterRole);
+    }
+
+    // Сортування
+    if (sortConfig.key) {
+      result.sort((a, b) => {
+        const aValue = (a[sortConfig.key] || '').toLowerCase();
+        const bValue = (b[sortConfig.key] || '').toLowerCase();
+        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+
+    return result;
+  }, [users, filterRole, searchQuery, sortConfig]);
+
+  const requestSort = (key) => {
+    let direction = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') direction = 'desc';
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIcon = (key) => {
+    if (sortConfig.key !== key) return <i className="bi bi-arrow-down-up text-muted ms-2 opacity-25 small"></i>;
+    return sortConfig.direction === 'asc' 
+      ? <i className="bi bi-sort-alpha-down text-primary ms-2"></i> 
+      : <i className="bi bi-sort-alpha-up-alt text-primary ms-2"></i>;
+  };
+
+  // Хелпер для відображення красивих ролей
+  const renderRoleBadge = (role) => {
+    switch(role) {
+      case 'admin': return <span className="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 rounded-pill px-2 py-1"><i className="bi bi-shield-lock-fill me-1"></i> Admin</span>;
+      case 'company': return <span className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2 py-1"><i className="bi bi-building me-1"></i> Company</span>;
+      case 'user': return <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2 py-1"><i className="bi bi-person-badge me-1"></i> User</span>;
+      default: return <span className="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-2 py-1"><i className="bi bi-person me-1"></i> Guest</span>;
+    }
+  };
+
+  return (
+    <div className="dashboard-card border-0 shadow-sm bg-white rounded-4 p-4 mb-4">
+      <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+        <div>
+          <h4 className="mb-1 fw-bold text-dark">Користувачі системи</h4>
+          <span className="text-muted small">Всього акаунтів: {users.length}</span>
+        </div>
+        
+        <div className="d-flex align-items-center flex-wrap gap-3">
+          {/* Пошук */}
+          <div className="input-group" style={{ width: '220px' }}>
+            <span className="input-group-text bg-white border text-muted"><i className="bi bi-search"></i></span>
+            <input 
+              type="text" 
+              className="form-control border-start-0 shadow-none px-0" 
+              placeholder="Пошук (ім'я, логін)..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          {/* Фільтр ролей */}
+          <div className="input-group" style={{ width: 'auto' }}>
+            <span className="input-group-text bg-white border text-muted"><i className="bi bi-funnel"></i></span>
+            <select 
+              className="form-select border shadow-none" 
+              value={filterRole} 
+              onChange={(e) => setFilterRole(e.target.value)}
+              style={{ minWidth: '130px', cursor: 'pointer' }}
+            >
+              <option value="Всі">Всі ролі</option>
+              <option value="admin">Admin</option>
+              <option value="company">Company</option>
+              <option value="user">User</option>
+              <option value="guest">Guest</option>
+            </select>
+          </div>
+
+          <button className="btn btn-outline-secondary d-flex align-items-center justify-content-center px-3" onClick={fetchData} title="Оновити" style={{ height: '38px' }}>
+            <i className="bi bi-arrow-clockwise"></i>
+          </button>
+          
+          <button className="btn btn-primary d-flex align-items-center px-4" onClick={openAddModal} style={{ height: '38px' }}>
+            <i className="bi bi-person-plus-fill me-2"></i> Додати
+          </button>
+        </div>
+      </div>
+
+      {isModalOpen && (
+        <UserModal 
+          isOpen={isModalOpen} 
+          onClose={() => setIsModalOpen(false)} 
+          onSave={handleSaveUser} 
+          initialData={currentUser} 
+        />
+      )}
+
+      <div className="table-responsive">
+        {isLoading && users.length === 0 ? (
+          <div className="text-center py-5"><div className="spinner-border text-primary"></div></div>
+        ) : (
+          <table className="table table-borderless align-middle mb-0 custom-table">
+            <thead className="text-muted small border-bottom">
+              <tr>
+                <th style={{ width: '5%', paddingBottom: '1rem' }}></th>
+                <th style={{ width: '30%', paddingBottom: '1rem', cursor: 'pointer' }} onClick={() => requestSort('name')} className="sortable-header">Користувач {getSortIcon('name')}</th>
+                <th style={{ width: '25%', paddingBottom: '1rem', cursor: 'pointer' }} onClick={() => requestSort('company')} className="sortable-header">Компанія {getSortIcon('company')}</th>
+                <th style={{ width: '15%', paddingBottom: '1rem', cursor: 'pointer' }} onClick={() => requestSort('role')} className="sortable-header">Роль {getSortIcon('role')}</th>
+                <th style={{ width: '15%', paddingBottom: '1rem' }}>Доступ (Точки)</th>
+                <th style={{ width: '10%', paddingBottom: '1rem' }} className="text-end">Дії</th>
+              </tr>
+            </thead>
+            <tbody>
+              {processedUsers.map(u => (
+                <tr key={u._id} className="border-bottom">
+                  <td>
+                    <div className="avatar bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center fw-bold" style={{ width: '40px', height: '40px' }}>
+                      {u.name.charAt(0).toUpperCase()}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="d-flex flex-column">
+                      <span className="fw-semibold text-dark">{u.name}</span>
+                      <span className="text-muted small">@{u.username}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={u.company ? "text-dark" : "text-muted fst-italic"}>{u.company || '—'}</span>
+                  </td>
+                  <td>{renderRoleBadge(u.role)}</td>
+                  <td>
+                    {u.networks?.length > 0 ? (
+                      <span className="badge bg-light text-secondary border rounded-pill">
+                        {u.networks.length} точок
+                      </span>
+                    ) : (
+                      <span className="text-muted small">—</span>
+                    )}
+                  </td>
+                  <td className="text-end">
+                    <button className="btn btn-sm btn-light text-primary border-0 me-2 rounded-circle action-btn" onClick={() => openEditModal(u)} title="Редагувати">
+                      <i className="bi bi-pencil-square"></i>
+                    </button>
+                    <button className="btn btn-sm btn-light text-danger border-0 rounded-circle action-btn" onClick={() => handleDelete(u._id)} title="Видалити">
+                      <i className="bi bi-trash"></i>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {processedUsers.length === 0 && (
+                <tr>
+                  <td colSpan="6" className="text-center py-5 text-muted">
+                    <i className="bi bi-people fs-1 d-block mb-2 opacity-25"></i>
+                    Нічого не знайдено
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

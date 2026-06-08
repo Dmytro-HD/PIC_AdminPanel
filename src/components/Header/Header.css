@@ -1,30 +1,30 @@
-.header-container {
+/* Утримуємо хедер поверх іншого контенту при скролі */
+.admin-header {
+  z-index: 1020;
+}
+
+/* Стилі для круглої кнопки з іконкою */
+.icon-btn {
+  width: 40px;
+  height: 40px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
-  padding: 10px 20px;
-  background-color: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+  justify-content: center;
+  background-color: #f8fafc;
+  transition: background-color 0.2s ease-in-out;
 }
-.header-nav {
-  display: flex;
-  gap: 10px;
+
+.icon-btn:hover {
+  background-color: #e2e8f0 !important;
 }
-.nav-btn {
-  padding: 10px 15px;
-  border: none;
-  background-color: transparent;
-  cursor: pointer;
-  font-size: 16px;
-  font-weight: 600;
-  color: #666;
-  border-radius: 5px;
-  transition: 0.3s;
+
+/* Робимо іконку сповіщень монохромною (сірою) */
+.header-icon {
+  font-size: 1.2rem;
+  color: #94a3b8; 
 }
-.nav-btn:hover { background-color: #f0f0f0; }
-.nav-btn.active {
-  background-color: #007bff;
-  color: white;
+
+/* Перевизначаємо колір Bootstrap для крапки сповіщень на наш фіолетовий */
+.header-actions .bg-primary {
+  background-color: var(--primary-color, #6366f1) !important;
 }

@@ -1,0 +1,29 @@
+/* components/Dashboard/Dashboard.css */
+
+.stat-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md) !important;
+}
+
+.stat-icon {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.category-stats-list .progress {
+  background-color: #f1f5f9;
+  overflow: visible; /* Щоб закруглення працювали правильно */
+}
+
+.recent-users-list .avatar {
+  font-size: 1.1rem;
+}

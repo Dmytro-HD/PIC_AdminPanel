@@ -1,0 +1,33 @@
+/* index.css */
+:root {
+  /* Кольори з вашого дизайну */
+  --primary-color: #6366f1; /* Фіолетовий акцент */
+  --primary-hover: #4f46e5;
+  --bg-color: #f8fafc; /* Світло-сірий фон додатку */
+  --card-bg: #ffffff; /* Білий фон карток */
+  --text-main: #1e293b; /* Темний текст для заголовків */
+  --text-muted: #64748b; /* Сірий текст для підписів */
+  --border-color: #e2e8f0; /* Світло-сірі бордери */
+  
+  /* Тіні та радіуси */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-color);
+  color: var(--text-main);
+}
+
+/* Базовий клас для всіх карток (віджетів) на дашборді */
+.dashboard-card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+}

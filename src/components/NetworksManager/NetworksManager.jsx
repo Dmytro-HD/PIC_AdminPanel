@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import NetworkModal from '../NetworkModal/NetworkModal';
+import { fetchApi } from '../../utils/api'; // Використовуємо новий API клієнт
 
-export default function NetworksManager({ apiUrl }) {
+export default function NetworksManager() {
   const [networks, setNetworks] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
 
   // Стан для модального вікна
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -12,10 +14,12 @@ export default function NetworksManager({ apiUrl }) {
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch(`${apiUrl}/networks`);
-      setNetworks(await res.json());
-    } catch (err) { alert("Помилка завантаження мереж"); }
-    setIsLoading(false);
+      const res = await fetchApi('/networks');
+      if (!res.ok) throw new Error("Помилка завантаження мереж");
+      const data = await res.json();
+      setNetworks(data);
+    } catch (err) { alert(err.message || "Помилка завантаження мереж"); }
+    finally { setIsLoading(false); }
   };
 
   useEffect(() => { fetchData(); }, []);
@@ -33,11 +37,10 @@ export default function NetworksManager({ apiUrl }) {
   const handleSaveNetwork = async (id, networkData) => {
     try {
       const method = id ? 'PUT' : 'POST';
-      const url = id ? `${apiUrl}/networks/${id}` : `${apiUrl}/networks`;
+      const endpoint = id ? `/networks/${id}` : `/networks`;
 
-      const res = await fetch(url, {
+      const res = await fetchApi(endpoint, {
         method: method,
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(networkData)
       });
 
@@ -51,20 +54,69 @@ export default function NetworksManager({ apiUrl }) {
   const handleDelete = async (id) => {
     if (!window.confirm("Дійсно видалити цю мережу? Це також відкріпить усі товари від неї!")) return;
     try {
-      await fetch(`${apiUrl}/networks/${id}`, { method: 'DELETE' });
+      await fetchApi(`/networks/${id}`, { method: 'DELETE' });
       fetchData();
     } catch (err) { alert("Помилка видалення"); }
   };
 
-  if (isLoading && networks.length === 0) return <div className="text-center mt-5"><div className="spinner-border text-dark" role="status"></div></div>;
+  // Логіка сортування
+  const requestSort = (key) => {
+    let direction = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const sortedNetworks = useMemo(() => {
+    let sortableItems = [...networks];
+    if (sortConfig.key) {
+      sortableItems.sort((a, b) => {
+        const aValue = (a[sortConfig.key] || '').toLowerCase();
+        const bValue = (b[sortConfig.key] || '').toLowerCase();
+
+        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [networks, sortConfig]);
+
+  const getSortIcon = (key) => {
+    if (sortConfig.key !== key) return <i className="bi bi-arrow-down-up text-muted ms-2 opacity-25 small"></i>;
+    return sortConfig.direction === 'asc' 
+      ? <i className="bi bi-sort-alpha-down text-primary ms-2"></i> 
+      : <i className="bi bi-sort-alpha-up-alt text-primary ms-2"></i>;
+  };
 
   return (
-    <div className="container-fluid mb-5">
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h2>База мереж та адрес</h2>
+    <div className="dashboard-card border-0 shadow-sm bg-white rounded-4 p-4 mb-4">
+      
+      {/* Шапка */}
+      <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
-          <button className="btn btn-outline-secondary me-2" onClick={fetchData}>Оновити</button>
-          <button className="btn btn-primary" onClick={openAddModal}>+ Додати мережу</button>
+          <h4 className="mb-1 fw-bold text-dark">Мережі та точки продажу</h4>
+          <span className="text-muted small">Всього мереж: {networks.length}</span>
+        </div>
+        
+        <div className="d-flex align-items-center gap-2">
+          <button 
+            className="btn btn-outline-secondary d-flex align-items-center justify-content-center px-3" 
+            onClick={fetchData} 
+            title="Оновити"
+            style={{ height: '38px' }}
+          >
+            <i className="bi bi-arrow-clockwise"></i>
+          </button>
+          
+          <button 
+            className="btn btn-primary d-flex align-items-center px-4" 
+            onClick={openAddModal}
+            style={{ height: '38px' }}
+          >
+            <i className="bi bi-plus-lg me-2"></i> Додати мережу
+          </button>
         </div>
       </div>
 
@@ -75,35 +127,75 @@ export default function NetworksManager({ apiUrl }) {
         initialData={currentNetwork} 
       />
 
-      <div className="table-responsive shadow-sm rounded">
-        <table className="table table-hover table-bordered align-middle bg-white mb-0" style={{ tableLayout: 'fixed' }}>
-          <thead className="table-light">
-            <tr>
-              <th style={{ width: '40%' }}>Назва</th>
-              <th style={{ width: '45%' }}>Адреса</th>
-              <th style={{ width: '15%' }} className="text-center">Дії</th>
-            </tr>
-          </thead>
-          <tbody>
-            {networks.map(n => (
-              <tr key={n._id}>
-                <td className="text-wrap text-break"><strong>{n.name}</strong></td>
-                <td className="text-wrap text-break">{n.address || <span className="text-muted">Не вказано</span>}</td>
-                <td className="text-center">
-                  <div className="d-flex justify-content-center gap-2">
-                    <button className="btn btn-sm btn-outline-primary" onClick={() => openEditModal(n)}>Ред.</button>
-                    <button className="btn btn-sm btn-outline-danger" onClick={() => handleDelete(n._id)}>Вид.</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {networks.length === 0 && !isLoading && (
+      {/* Таблиця */}
+      <div className="table-responsive">
+        {isLoading && networks.length === 0 ? (
+          <div className="text-center py-5">
+            <div className="spinner-border text-primary" role="status"></div>
+          </div>
+        ) : (
+          <table className="table table-borderless align-middle mb-0 custom-table">
+            <thead className="text-muted small border-bottom">
               <tr>
-                <td colSpan="3" className="text-center p-4 text-muted">Мереж ще не додано</td>
+                <th 
+                  style={{ width: '40%', paddingBottom: '1rem', cursor: 'pointer' }} 
+                  onClick={() => requestSort('name')}
+                  className="sortable-header"
+                >
+                  Назва мережі {getSortIcon('name')}
+                </th>
+                <th 
+                  style={{ width: '45%', paddingBottom: '1rem', cursor: 'pointer' }} 
+                  onClick={() => requestSort('address')}
+                  className="sortable-header"
+                >
+                  Адреса {getSortIcon('address')}
+                </th>
+                <th style={{ width: '15%', paddingBottom: '1rem' }} className="text-end">Дії</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {sortedNetworks.map(n => (
+                <tr key={n._id} className="border-bottom">
+                  <td>
+                    <span className="fw-semibold text-dark">{n.name}</span>
+                  </td>
+                  <td>
+                    {n.address ? (
+                      <span className="text-muted">{n.address}</span>
+                    ) : (
+                      <span className="text-muted opacity-50 fst-italic">Не вказано</span>
+                    )}
+                  </td>
+                  <td className="text-end">
+                    <button 
+                      className="btn btn-sm btn-light text-primary border-0 me-2 rounded-circle action-btn" 
+                      onClick={() => openEditModal(n)}
+                      title="Редагувати"
+                    >
+                      <i className="bi bi-pencil-square"></i>
+                    </button>
+                    <button 
+                      className="btn btn-sm btn-light text-danger border-0 rounded-circle action-btn" 
+                      onClick={() => handleDelete(n._id)}
+                      title="Видалити"
+                    >
+                      <i className="bi bi-trash"></i>
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {sortedNetworks.length === 0 && (
+                <tr>
+                  <td colSpan="3" className="text-center py-5 text-muted">
+                    <i className="bi bi-shop fs-1 d-block mb-2 opacity-50"></i>
+                    Мереж ще не додано
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );

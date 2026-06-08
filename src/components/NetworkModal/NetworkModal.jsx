@@ -20,26 +20,30 @@ export default function NetworkModal({ isOpen, onClose, onSave, initialData }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!formData.name) return alert("Введіть назву мережі!");
     onSave(initialData ? initialData._id : null, formData);
   };
 
   return (
-    <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
+    <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(2px)' }}>
       <div className="modal-dialog modal-dialog-centered">
-        <div className="modal-content shadow">
+        <div className="modal-content border-0 shadow-lg rounded-4">
           
-          <div className="modal-header bg-dark text-white">
-            <h5 className="modal-title">{initialData ? 'Редагувати мережу' : 'Нова мережа'}</h5>
-            <button type="button" className="btn-close btn-close-white" onClick={onClose}></button>
+          <div className="modal-header border-bottom-0 pb-0 pt-4 px-4">
+            <h5 className="modal-title fw-bold text-dark">
+              {initialData ? 'Редагувати мережу' : 'Нова мережа'}
+            </h5>
+            <button type="button" className="btn-close shadow-none" onClick={onClose}></button>
           </div>
 
-          <div className="modal-body">
+          <div className="modal-body px-4 pt-3">
             <form id="networkForm" onSubmit={handleSubmit}>
+              
               <div className="mb-3">
-                <label className="form-label">Назва мережі *</label>
+                <label className="form-label text-muted small fw-medium mb-1">Назва мережі *</label>
                 <input 
                   type="text" 
-                  className="form-control" 
+                  className="form-control shadow-none bg-light border-0" 
                   name="name" 
                   value={formData.name} 
                   onChange={handleChange} 
@@ -47,23 +51,27 @@ export default function NetworkModal({ isOpen, onClose, onSave, initialData }) {
                   placeholder="Наприклад: АТБ, Сільпо"
                 />
               </div>
-              <div className="mb-3">
-                <label className="form-label">Адреса</label>
+              
+              <div className="mb-2">
+                <label className="form-label text-muted small fw-medium mb-1">Адреса</label>
                 <input 
                   type="text" 
-                  className="form-control" 
+                  className="form-control shadow-none bg-light border-0" 
                   name="address" 
                   value={formData.address} 
                   onChange={handleChange} 
                   placeholder="Вулиця, місто..."
                 />
               </div>
+
             </form>
           </div>
 
-          <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>Скасувати</button>
-            <button type="submit" form="networkForm" className="btn btn-success">Зберегти</button>
+          <div className="modal-footer border-top-0 px-4 pb-4 pt-2">
+            <button type="button" className="btn btn-light text-secondary rounded-pill px-4" onClick={onClose}>Скасувати</button>
+            <button type="submit" form="networkForm" className="btn btn-primary rounded-pill px-4">
+              {initialData ? 'Зберегти зміни' : '+ Створити'}
+            </button>
           </div>
 
         </div>

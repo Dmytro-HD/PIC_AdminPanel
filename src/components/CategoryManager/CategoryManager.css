@@ -1,0 +1,40 @@
+/* components/CategoryManager/CategoryManager.css */
+
+.custom-table td {
+  padding: 1.25rem 0.5rem;
+  vertical-align: middle;
+}
+
+.action-btn {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  background-color: #f8fafc;
+}
+
+.action-btn:hover {
+  background-color: #e2e8f0 !important;
+}
+
+.sortable-header {
+  transition: color 0.2s;
+  user-select: none;
+}
+
+.sortable-header:hover {
+  color: var(--primary-color, #6366f1) !important;
+}
+
+/* Кольори статусів */
+.bg-success-subtle {
+  background-color: #f0fdf4 !important;
+}
+.text-success {
+  color: #16a34a !important;
+}
+.border-success-subtle {
+  border-color: #bcf0da !important;
+}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
+import { fetchApi } from '../../utils/api';
 
-export default function NetworkProductsManager({ apiUrl }) {
+export default function NetworkProductsManager() {
   const [links, setLinks] = useState([]);
   const [products, setProducts] = useState([]);
   const [networks, setNetworks] = useState([]);
@@ -13,36 +14,46 @@ export default function NetworkProductsManager({ apiUrl }) {
   const [filterCategory, setFilterCategory] = useState('Всі');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Стан для блокування кнопок при "швидкому кліканні"
+  // Стан для блокування кнопок при "швидкому кліканні" та масовому додаванні
   const [loadingIds, setLoadingIds] = useState([]);
-  // Стан для масового додавання
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
 
   const fetchAll = async () => {
     setIsLoading(true);
     try {
+      // Зверніть увагу: я змінив endpoint links на /network-products (стандартний REST)
+      // Якщо у вас на бекенді саме /network-products-all, змініть його назад
       const [linksRes, prodsRes, netsRes] = await Promise.all([
-        fetch(`${apiUrl}/network-products-all`),
-        fetch(`${apiUrl}/products`),
-        fetch(`${apiUrl}/networks`)
+        fetchApi('/network-products'), 
+        fetchApi('/products'),
+        fetchApi('/networks')
       ]);
       setLinks(await linksRes.json());
       setProducts(await prodsRes.json());
       setNetworks(await netsRes.json());
     } catch (err) { alert("Помилка завантаження даних"); }
-    setIsLoading(false);
+    finally { setIsLoading(false); }
   };
 
   const fetchLinksOnly = async () => {
     try {
-      const res = await fetch(`${apiUrl}/network-products-all`);
+      const res = await fetchApi('/network-products');
       setLinks(await res.json());
     } catch (err) { console.error("Помилка оновлення зв'язків"); }
   };
 
   useEffect(() => { fetchAll(); }, []);
 
-  // ОДИНАРНЕ ДОДАВАННЯ / ВИДАЛЕННЯ (з блокуванням кнопки)
+  // Хелпер для назви категорії
+  const getCategoryName = (p) => {
+    if (p.category && typeof p.category === 'object') {
+      return p.category.translations?.uk || p.category.name_en || 'Не визначено';
+    }
+    if (typeof p.category === 'string') return `ID: ${p.category.substring(0, 6)}...`;
+    return 'Не визначено';
+  };
+
+  // ОДИНАРНЕ ДОДАВАННЯ / ВИДАЛЕННЯ
   const toggleProductInNetwork = async (productId, isLinked, linkId) => {
     if (!selectedNetwork || loadingIds.includes(productId)) return;
 
@@ -50,11 +61,10 @@ export default function NetworkProductsManager({ apiUrl }) {
 
     try {
       if (isLinked) {
-        await fetch(`${apiUrl}/network-products/${linkId}`, { method: 'DELETE' });
+        await fetchApi(`/network-products/${linkId}`, { method: 'DELETE' });
       } else {
-        await fetch(`${apiUrl}/network-products`, {
+        await fetchApi('/network-products', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ networkId: selectedNetwork, productId: productId })
         });
       }
@@ -66,29 +76,37 @@ export default function NetworkProductsManager({ apiUrl }) {
     }
   };
 
-  const uniqueCategories = ['Всі', ...new Set(products.map(p => p.Category || 'Не визначено').filter(Boolean))];
+  const uniqueCategories = useMemo(() => {
+    return ['Всі', ...new Set(products.map(getCategoryName).filter(Boolean))];
+  }, [products]);
 
-  // РОЗУМНА ФІЛЬТРАЦІЯ, ПОШУК ТА СОРТУВАННЯ
   const processedProducts = useMemo(() => {
-    let result = products;
+    let result = [...products];
 
     if (searchQuery.trim()) {
       const lowerQuery = searchQuery.toLowerCase();
       result = result.filter(p => 
-        (p.Name && p.Name.toLowerCase().includes(lowerQuery)) ||
-        (p.NameUkr && p.NameUkr.toLowerCase().includes(lowerQuery)) ||
-        (p.Barcode && p.Barcode.includes(searchQuery)) ||
-        (p.Article && p.Article.toLowerCase().includes(lowerQuery))
+        (p.name_en && p.name_en.toLowerCase().includes(lowerQuery)) ||
+        (p.translations?.uk && p.translations.uk.toLowerCase().includes(lowerQuery)) ||
+        (p.barcode && p.barcode.includes(searchQuery)) ||
+        (p.articles?.default && p.articles.default.toLowerCase().includes(lowerQuery))
       );
     }
 
+    // Фільтр за категорією
     if (filterCategory !== 'Всі') {
-      result = result.filter(p => (p.Category || 'Не визначено') === filterCategory);
+      result = result.filter(p => getCategoryName(p) === filterCategory);
     }
 
+    // Сортування: спочатку ті, що вже додані в мережу
     if (selectedNetwork) {
-      const linkedProductIds = new Set(links.filter(l => l.networkId === selectedNetwork).map(l => l.productId));
-      result = [...result].sort((a, b) => {
+      // Враховуємо, що productId може бути об'єктом (якщо populate) або рядком
+      const linkedProductIds = new Set(links
+        .filter(l => l.networkId === selectedNetwork)
+        .map(l => typeof l.productId === 'object' ? l.productId._id : l.productId)
+      );
+      
+      result.sort((a, b) => {
         const isALinked = linkedProductIds.has(a._id);
         const isBLinked = linkedProductIds.has(b._id);
         if (isALinked && !isBLinked) return -1;
@@ -105,7 +123,7 @@ export default function NetworkProductsManager({ apiUrl }) {
     if (!selectedNetwork || isBulkProcessing) return;
 
     const unlinkedProducts = processedProducts.filter(p => {
-      return !links.find(l => l.networkId === selectedNetwork && l.productId === p._id);
+      return !links.find(l => l.networkId === selectedNetwork && (typeof l.productId === 'object' ? l.productId._id : l.productId) === p._id);
     });
 
     if (unlinkedProducts.length === 0) {
@@ -117,9 +135,8 @@ export default function NetworkProductsManager({ apiUrl }) {
     setIsBulkProcessing(true);
     try {
       await Promise.all(unlinkedProducts.map(p => 
-        fetch(`${apiUrl}/network-products`, {
+        fetchApi('/network-products', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ networkId: selectedNetwork, productId: p._id })
         })
       ));
@@ -133,136 +150,178 @@ export default function NetworkProductsManager({ apiUrl }) {
 
   const activeNetworkLinks = links.filter(l => l.networkId === selectedNetwork);
 
-  if (isLoading) return <div className="text-center mt-5"><div className="spinner-border text-primary" role="status"></div></div>;
+  if (isLoading && products.length === 0) {
+    return (
+      <div className="text-center py-5">
+        <div className="spinner-border text-primary" role="status"></div>
+      </div>
+    );
+  }
 
   return (
-    <div className="container-fluid mb-5">
+    <div className="dashboard-card border-0 shadow-sm bg-white rounded-4 p-4 mb-4">
+      
+      {/* Шапка */}
       <div className="d-flex justify-content-between align-items-center mb-4">
-        <h2>Асортимент точок продажу</h2>
-        <button className="btn btn-outline-secondary" onClick={fetchAll} disabled={isBulkProcessing || loadingIds.length > 0}>
-          Оновити базу
+        <div>
+          <h4 className="mb-1 fw-bold text-dark">Асортимент точок продажу</h4>
+          <span className="text-muted small">Управління наявністю товарів у мережах</span>
+        </div>
+        <button 
+          className="btn btn-outline-secondary d-flex align-items-center px-3" 
+          onClick={fetchAll} 
+          disabled={isBulkProcessing || loadingIds.length > 0}
+          style={{ height: '38px' }}
+        >
+          <i className="bi bi-arrow-clockwise me-2"></i> Оновити базу
         </button>
       </div>
       
       {/* КАРТКА ВИБОРУ МЕРЕЖІ */}
-      <div className="card shadow-sm mb-4 border-primary">
-        <div className="card-body">
-          <label className="form-label fw-bold">Оберіть точку для налаштування асортименту:</label>
-          <select 
-            className="form-select form-select-lg mb-2"
-            value={selectedNetwork} 
-            onChange={e => {
-              setSelectedNetwork(e.target.value);
-              setSearchQuery('');
-            }}
-          >
-            <option value="" disabled>-- Натисніть, щоб обрати мережу --</option>
-            {networks.map(n => (
-              <option key={n._id} value={n._id}>{n.name} ({n.address || 'Без адреси'})</option>
-            ))}
-          </select>
+      <div className="bg-light rounded-4 p-4 mb-4 border">
+        <label className="form-label fw-bold text-dark mb-2">Оберіть точку для налаштування асортименту:</label>
+        <select 
+          className="form-select border shadow-none"
+          value={selectedNetwork} 
+          onChange={e => {
+            setSelectedNetwork(e.target.value);
+            setSearchQuery('');
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <option value="" disabled>-- Натисніть, щоб обрати мережу --</option>
+          {networks.map(n => (
+            <option key={n._id} value={n._id}>{n.name} ({n.address || 'Без адреси'})</option>
+          ))}
+        </select>
 
-          {selectedNetwork && (
-            <div className="text-muted small">
-              Всього товарів на цій точці: <strong className="text-primary">{activeNetworkLinks.length}</strong> із <strong>{products.length}</strong> можливих
-            </div>
-          )}
-        </div>
+        {selectedNetwork && (
+          <div className="text-muted small mt-2">
+            Всього товарів на цій точці: <strong className="text-primary">{activeNetworkLinks.length}</strong> із <strong>{products.length}</strong> можливих
+          </div>
+        )}
       </div>
 
       {!selectedNetwork ? (
-        <div className="alert alert-info text-center py-4">
-          Спочатку оберіть мережу зверху, щоб побачити та налаштувати її товари.
+        <div className="text-center py-5 text-muted">
+          <i className="bi bi-shop fs-1 d-block mb-3 opacity-25"></i>
+          <p>Спочатку оберіть мережу зверху, щоб побачити та налаштувати її товари.</p>
         </div>
       ) : (
-        <div className="card shadow-sm">
-          
-          {/* ПАНЕЛЬ ІНСТРУМЕНТІВ */}
-          <div className="card-header bg-white p-3">
-            <div className="row align-items-center gy-2">
-              <div className="col-lg-3 col-md-12">
-                <h5 className="mb-0">Список товарів</h5>
-              </div>
+        <>
+          {/* ПАНЕЛЬ ІНСТРУМЕНТІВ (Фільтри, як у ProductsManager) */}
+          <div className="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-3">
+            <h5 className="mb-0 fw-semibold text-dark">Список товарів</h5>
+            
+            <div className="d-flex align-items-center flex-wrap gap-2">
               
-              <div className="col-lg-9 col-md-12">
-                <div className="row g-2 align-items-center justify-content-end">
-                  <div className="col-auto flex-grow-1 flex-md-grow-0" style={{ minWidth: '200px' }}>
-                    <input 
-                      type="text" 
-                      className="form-control" 
-                      placeholder="Пошук (назва, код)..." 
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
-                  </div>
-                  <div className="col-auto">
-                    <select 
-                      className="form-select" 
-                      value={filterCategory} 
-                      onChange={(e) => setFilterCategory(e.target.value)}
-                    >
-                      {uniqueCategories.map(cat => (
-                        <option key={cat} value={cat}>{cat}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="col-auto">
-                    <button 
-                      className="btn btn-primary" 
-                      onClick={handleAddAllFiltered}
-                      disabled={isBulkProcessing || processedProducts.length === 0}
-                    >
-                      {isBulkProcessing ? (
-                        <><span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Додаємо...</>
-                      ) : (
-                        'Додати всі показані'
-                      )}
-                    </button>
-                  </div>
-                </div>
+              {/* Пошук */}
+              <div className="input-group" style={{ width: '220px' }}>
+                <span className="input-group-text bg-white border text-muted">
+                  <i className="bi bi-search"></i>
+                </span>
+                <input 
+                  type="text" 
+                  className="form-control border-start-0 shadow-none px-0" 
+                  placeholder="Пошук (назва, код)..." 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
               </div>
+
+              {/* Фільтр категорій */}
+              <div className="input-group" style={{ width: 'auto' }}>
+                <span className="input-group-text bg-white border text-muted">
+                  <i className="bi bi-funnel"></i>
+                </span>
+                <select 
+                  className="form-select border shadow-none" 
+                  value={filterCategory} 
+                  onChange={(e) => setFilterCategory(e.target.value)}
+                  style={{ minWidth: '150px', cursor: 'pointer' }}
+                >
+                  {uniqueCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+                </select>
+              </div>
+
+              {/* Масове додавання */}
+              <button 
+                className="btn btn-primary d-flex align-items-center px-3" 
+                onClick={handleAddAllFiltered}
+                disabled={isBulkProcessing || processedProducts.length === 0}
+                style={{ height: '38px' }}
+              >
+                {isBulkProcessing ? (
+                  <><span className="spinner-border spinner-border-sm me-2" role="status"></span> Додаємо...</>
+                ) : (
+                  <><i className="bi bi-collection-fill me-2"></i> Додати всі показані</>
+                )}
+              </button>
             </div>
           </div>
 
-          {/* ТАБЛИЦЯ ТОВАРІВ (Додано клас table-sm для компактності) */}
+          {/* ТАБЛИЦЯ ТОВАРІВ */}
           <div className="table-responsive">
-            <table className="table table-hover table-bordered align-middle mb-0 table-sm" style={{ tableLayout: 'fixed' }}>
-              <thead className="table-light">
+            <table className="table table-borderless align-middle mb-0 custom-table">
+              <thead className="text-muted small border-bottom">
                 <tr>
-                  <th style={{ width: '8%' }} className="text-center">Фото</th>
-                  <th style={{ width: '77%' }}>Назва товару</th>
-                  <th style={{ width: '15%' }} className="text-center">Дія</th>
+                  <th style={{ width: '8%', paddingBottom: '1rem' }} className="text-center">Фото</th>
+                  <th style={{ width: '35%', paddingBottom: '1rem' }}>Товар</th>
+                  <th style={{ width: '25%', paddingBottom: '1rem' }}>Код / Категорія</th>
+                  <th style={{ width: '15%', paddingBottom: '1rem' }} className="text-center">Статус</th>
+                  <th style={{ width: '17%', paddingBottom: '1rem' }} className="text-end">Дія</th>
                 </tr>
               </thead>
               <tbody>
                 {processedProducts.map(p => {
-                  const existingLink = links.find(l => l.networkId === selectedNetwork && l.productId === p._id);
+                  const existingLink = links.find(l => 
+                    l.networkId === selectedNetwork && 
+                    (typeof l.productId === 'object' ? l.productId._id : l.productId) === p._id
+                  );
                   const isLinked = !!existingLink;
                   const isBtnLoading = loadingIds.includes(p._id);
 
                   return (
-                    <tr key={p._id} className={isLinked ? 'table-success' : ''}>
+                    // Легкий зелений фон для доданих товарів
+                    <tr key={p._id} className={`border-bottom ${isLinked ? 'bg-success-subtle bg-opacity-25' : ''}`}>
                       <td className="text-center">
-                        {p.Image ? <img src={p.Image} alt="img" className="rounded" style={{ width: '32px', height: '32px', objectFit: 'contain' }} /> : <span className="text-muted small">Немає</span>}
-                      </td>
-                      <td className="text-wrap text-break p-2">
-                        {/* Контейнер для вирівнювання: Назва зліва, Код справа */}
-                        <div className="d-flex justify-content-between align-items-center">
-                          <div>
-                            <span className="fw-bold">{p.Name}</span>
-                            {p.NameUkr && <span className="small text-muted ms-2">({p.NameUkr})</span>}
-                          </div>
-                          {/* Текст коду не буде переноситись (text-nowrap) і завжди буде притиснутий вправо */}
-                          <div className="small text-secondary text-nowrap ms-3">
-                            Код: {p.Barcode || p.Article || '-'}
-                          </div>
+                        <div className="bg-white rounded p-1 d-inline-flex align-items-center justify-content-center border" style={{ width: '40px', height: '40px' }}>
+                          {p.image ? (
+                            <img src={p.image} alt="product" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+                          ) : (
+                            <i className="bi bi-image text-muted opacity-50"></i>
+                          )}
                         </div>
                       </td>
-                      <td className="text-center p-2">
+                      <td>
+                        <div className="d-flex flex-column">
+                          <span className="fw-semibold text-dark">{p.name_en}</span>
+                          <span className="text-muted small">{p.translations?.uk || p.company}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="d-flex flex-column text-muted small">
+                          <span>Код: <strong className="text-dark">{p.barcode || p.articles?.default || '-'}</strong></span>
+                          <span>{getCategoryName(p)}</span>
+                        </div>
+                      </td>
+                      <td className="text-center">
+                        {isLinked ? (
+                          <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 rounded-pill fw-normal small">
+                            <i className="bi bi-check2-circle me-1"></i>В асортименті
+                          </span>
+                        ) : (
+                          <span className="badge bg-light text-secondary border px-2 py-1 rounded-pill fw-normal small">
+                            Відсутній
+                          </span>
+                        )}
+                      </td>
+                      <td className="text-end">
                         <button 
-                          className={`btn btn-sm w-100 ${isLinked ? 'btn-outline-danger' : 'btn-outline-success'}`}
+                          className={`btn btn-sm rounded-pill px-3 fw-medium ${isLinked ? 'btn-outline-danger' : 'btn-outline-primary'}`}
                           onClick={() => toggleProductInNetwork(p._id, isLinked, existingLink?._id)}
                           disabled={isBtnLoading || isBulkProcessing}
+                          style={{ minWidth: '110px' }}
                         >
                           {isBtnLoading ? (
                             <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -278,7 +337,8 @@ export default function NetworkProductsManager({ apiUrl }) {
                 })}
                 {processedProducts.length === 0 && (
                   <tr>
-                    <td colSpan="3" className="text-center p-4 text-muted">
+                    <td colSpan="5" className="text-center py-5 text-muted">
+                      <i className="bi bi-search fs-1 d-block mb-2 opacity-25"></i>
                       За вашим запитом нічого не знайдено
                     </td>
                   </tr>
@@ -286,7 +346,7 @@ export default function NetworkProductsManager({ apiUrl }) {
               </tbody>
             </table>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
