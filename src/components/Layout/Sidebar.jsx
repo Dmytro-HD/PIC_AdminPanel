@@ -11,7 +11,7 @@ const Sidebar = ({ user }) => {
     { path: '/categories', label: 'Categories', icon: 'bi bi-tags-fill', roles: ['admin'] },
     { path: '/networks', label: 'Networks', icon: 'bi bi-building-fill', roles: ['admin', 'company'] }, 
     { path: '/network-products', label: 'Network Products', icon: 'bi bi-diagram-3-fill', roles: ['admin', 'company'] },
-    { path: '/users', label: 'Users', icon: 'bi bi-people-fill', roles: ['admin'] },
+    { path: '/users', label: 'Users', icon: 'bi bi-people-fill', roles: ['admin', 'company'] },
   ];
 
   const visibleMenu = menuItems.filter(item => item.roles.includes(user.role));

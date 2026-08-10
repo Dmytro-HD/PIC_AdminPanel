@@ -3,7 +3,11 @@ import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
 import CopyNetworkProductsModal from './CopyNetworkProductsModal';
 
-export default function NetworkProductsManager() {
+export default function NetworkProductsManager({ user }) {
+  const currentUser = user || JSON.parse(localStorage.getItem('userData') || '{}');
+  const isCompanyRole = currentUser.role === 'company';
+  const userCompany = currentUser.company || '';
+
   const [links, setLinks] = useState([]);
   const [products, setProducts] = useState([]);
   const [networks, setNetworks] = useState([]);
@@ -45,6 +49,14 @@ export default function NetworkProductsManager() {
   };
 
   useEffect(() => { fetchAll(); }, []);
+
+  // Товари, актуальні для ролі користувача
+  const relevantProducts = useMemo(() => {
+    if (isCompanyRole && userCompany) {
+      return products.filter(p => p.company && p.company.trim().toLowerCase() === userCompany.trim().toLowerCase());
+    }
+    return products;
+  }, [products, isCompanyRole, userCompany]);
 
   // Хелпер для назви категорії
   const getCategoryName = (p) => {
@@ -90,11 +102,11 @@ export default function NetworkProductsManager() {
   };
 
   const uniqueCategories = useMemo(() => {
-    return ['Всі', ...new Set(products.map(getCategoryName).filter(Boolean))];
-  }, [products]);
+    return ['Всі', ...new Set(relevantProducts.map(getCategoryName).filter(Boolean))];
+  }, [relevantProducts]);
 
   const processedProducts = useMemo(() => {
-    let result = [...products];
+    let result = [...relevantProducts];
 
     if (searchQuery.trim()) {
       const lowerQuery = searchQuery.toLowerCase();

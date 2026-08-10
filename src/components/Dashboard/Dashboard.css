@@ -21,9 +21,41 @@
 
 .category-stats-list .progress {
   background-color: #f1f5f9;
-  overflow: visible; /* Щоб закруглення працювали правильно */
+  overflow: visible;
 }
 
 .recent-users-list .avatar {
   font-size: 1.1rem;
+}
+
+/* Кнопки швидких дій на дашборді */
+.dashboard-btn-outline {
+  background-color: #ffffff !important;
+  color: #475569 !important;
+  border: 1px solid #cbd5e1 !important;
+  transition: all 0.2s ease-in-out !important;
+  font-weight: 500;
+}
+
+.dashboard-btn-outline:hover,
+.dashboard-btn-outline:focus {
+  background-color: #6366f1 !important;
+  color: #ffffff !important;
+  border-color: #6366f1 !important;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3) !important;
+}
+
+.dashboard-btn-primary {
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  transition: all 0.2s ease-in-out !important;
+  font-weight: 600;
+}
+
+.dashboard-btn-primary:hover,
+.dashboard-btn-primary:focus {
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35) !important;
 }

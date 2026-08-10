@@ -3,7 +3,11 @@ import UserModal from '../UserModal/UserModal';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
 
-export default function UsersManager() {
+export default function UsersManager({ user }) {
+  const loggedInUser = user || JSON.parse(localStorage.getItem('userData') || '{}');
+  const isCompanyRole = loggedInUser.role === 'company';
+  const userCompany = loggedInUser.company || '';
+
   const [users, setUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   
@@ -33,10 +37,14 @@ export default function UsersManager() {
   useEffect(() => { fetchData(); }, []);
 
   const openAddModal = () => { setCurrentUser(null); setIsModalOpen(true); };
-  const openEditModal = (user) => { setCurrentUser(user); setIsModalOpen(true); };
+  const openEditModal = (u) => { setCurrentUser(u); setIsModalOpen(true); };
 
   const handleSaveUser = async (id, userData) => {
     try {
+      if (isCompanyRole) {
+        userData.company = userCompany;
+        userData.role = 'user';
+      }
       const method = id ? 'PUT' : 'POST';
       const endpoint = id ? `/users/${id}` : `/users`;
       
@@ -61,14 +69,19 @@ export default function UsersManager() {
     try {
       const res = await fetchApi(`/users/${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error("Помилка видалення");
-      toast.success("Користувача видалено");
+      toast.success("Акаунт користувача успішно видалено");
       fetchData();
-    } catch (err) { toast.error(err.message || "Помилка видалення"); }
+    } catch (err) { toast.error(err.message || "Помилка видалення акаунта"); }
   };
 
   // Розумна фільтрація, пошук та сортування
   const processedUsers = useMemo(() => {
     let result = [...users];
+
+    // Фільтрація за компанією для ролі Company (лише їхні користувачі з роллю User)
+    if (isCompanyRole && userCompany) {
+      result = result.filter(u => u.company && u.company.trim().toLowerCase() === userCompany.trim().toLowerCase() && u.role === 'user');
+    }
 
     // Пошук
     if (searchQuery.trim()) {
@@ -88,16 +101,18 @@ export default function UsersManager() {
     // Сортування
     if (sortConfig.key) {
       result.sort((a, b) => {
-        const aValue = (a[sortConfig.key] || '').toLowerCase();
-        const bValue = (b[sortConfig.key] || '').toLowerCase();
-        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
-        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+        let aVal = a[sortConfig.key] || '';
+        let bVal = b[sortConfig.key] || '';
+        if (typeof aVal === 'string') aVal = aVal.toLowerCase();
+        if (typeof bVal === 'string') bVal = bVal.toLowerCase();
+        if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
         return 0;
       });
     }
 
     return result;
-  }, [users, filterRole, searchQuery, sortConfig]);
+  }, [users, filterRole, searchQuery, sortConfig, isCompanyRole, userCompany]);
 
   const requestSort = (key) => {
     let direction = 'asc';
@@ -106,10 +121,10 @@ export default function UsersManager() {
   };
 
   const getSortIcon = (key) => {
-    if (sortConfig.key !== key) return <i className="bi bi-arrow-down-up text-muted ms-2 opacity-25 small"></i>;
+    if (sortConfig.key !== key) return <i className="bi bi-arrow-down-up opacity-25 ms-1"></i>;
     return sortConfig.direction === 'asc' 
-      ? <i className="bi bi-sort-alpha-down text-primary ms-2"></i> 
-      : <i className="bi bi-sort-alpha-up-alt text-primary ms-2"></i>;
+      ? <i className="bi bi-sort-alpha-down text-primary ms-1"></i> 
+      : <i className="bi bi-sort-alpha-up-alt text-primary ms-1"></i>;
   };
 
   // Хелпер для відображення красивих ролей
@@ -126,8 +141,17 @@ export default function UsersManager() {
     <div className="dashboard-card border-0 shadow-sm bg-white rounded-4 p-4 mb-4">
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
-          <h4 className="mb-1 fw-bold text-dark">Користувачі системи</h4>
-          <span className="text-muted small">Всього акаунтів: {users.length}</span>
+          <div className="d-flex align-items-center gap-2">
+            <h4 className="mb-1 fw-bold text-dark">Користувачі системи</h4>
+            {isCompanyRole && (
+              <span className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-3 py-2">
+                <i className="bi bi-building me-1"></i> {userCompany}
+              </span>
+            )}
+          </div>
+          <span className="text-muted small">
+            {isCompanyRole ? `Менеджери точок фірми "${userCompany}": ${processedUsers.length}` : `Всього акаунтів: ${users.length}`}
+          </span>
         </div>
         
         <div className="d-flex align-items-center flex-wrap gap-3">
@@ -143,22 +167,24 @@ export default function UsersManager() {
             />
           </div>
 
-          {/* Фільтр ролей */}
-          <div className="input-group" style={{ width: 'auto' }}>
-            <span className="input-group-text bg-white border text-muted"><i className="bi bi-funnel"></i></span>
-            <select 
-              className="form-select border shadow-none" 
-              value={filterRole} 
-              onChange={(e) => setFilterRole(e.target.value)}
-              style={{ minWidth: '130px', cursor: 'pointer' }}
-            >
-              <option value="Всі">Всі ролі</option>
-              <option value="admin">Admin</option>
-              <option value="company">Company</option>
-              <option value="user">User</option>
-              <option value="guest">Guest</option>
-            </select>
-          </div>
+          {/* Фільтр ролей (тільки для Admin) */}
+          {!isCompanyRole && (
+            <div className="input-group" style={{ width: 'auto' }}>
+              <span className="input-group-text bg-white border text-muted"><i className="bi bi-funnel"></i></span>
+              <select 
+                className="form-select border shadow-none" 
+                value={filterRole} 
+                onChange={(e) => setFilterRole(e.target.value)}
+                style={{ minWidth: '130px', cursor: 'pointer' }}
+              >
+                <option value="Всі">Всі ролі</option>
+                <option value="admin">Admin</option>
+                <option value="company">Company</option>
+                <option value="user">User</option>
+                <option value="guest">Guest</option>
+              </select>
+            </div>
+          )}
 
           <button className="btn btn-outline-secondary d-flex align-items-center justify-content-center px-3" onClick={fetchData} title="Оновити" style={{ height: '38px' }}>
             <i className="bi bi-arrow-clockwise"></i>
@@ -176,6 +202,7 @@ export default function UsersManager() {
           onClose={() => setIsModalOpen(false)} 
           onSave={handleSaveUser} 
           initialData={currentUser} 
+          loggedInUser={loggedInUser}
         />
       )}
 

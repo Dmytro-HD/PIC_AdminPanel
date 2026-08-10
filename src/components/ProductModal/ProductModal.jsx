@@ -2,9 +2,12 @@ import { useState, useEffect } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
 
-export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
+export default function ProductModal({ isOpen, onClose, onSave, initialData, user }) {
+  const currentUser = user || JSON.parse(localStorage.getItem('userData') || '{}');
+  const isCompanyRole = currentUser.role === 'company';
+
   const [formData, setFormData] = useState({
-    company: '',
+    company: isCompanyRole ? (currentUser.company || '') : '',
     name_en: '',
     name_uk: '', 
     category: '', 
@@ -74,7 +77,7 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
         : (initialData.Volume !== undefined && initialData.Volume !== null ? String(initialData.Volume) : '');
 
       setFormData({
-        company: initialData.company || '',
+        company: isCompanyRole ? (currentUser.company || '') : (initialData.company || ''),
         name_en: initialData.name_en || initialData.Name || '',
         name_uk: getTranslationUk(initialData.translations) || initialData.NameUkr || '',
         category: getCategoryId(initialData.category),
@@ -85,9 +88,19 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
         isActive: initialData.isActive !== false
       });
     } else {
-      setFormData({ company: '', name_en: '', name_uk: '', category: '', image: '', barcode: '', article: '', volume: '', isActive: true });
+      setFormData({ 
+        company: isCompanyRole ? (currentUser.company || '') : '', 
+        name_en: '', 
+        name_uk: '', 
+        category: '', 
+        image: '', 
+        barcode: '', 
+        article: '', 
+        volume: '', 
+        isActive: true 
+      });
     }
-  }, [initialData, isOpen]);
+  }, [initialData, isOpen, isCompanyRole, currentUser.company]);
 
   if (!isOpen) return null;
 
@@ -186,7 +199,20 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
               <div className="row mb-3">
                 <div className="col-md-6">
                   <label className="form-label text-muted small fw-medium mb-1">Компанія (Бренд) *</label>
-                  <input type="text" className="form-control shadow-none bg-light border-0" name="company" value={formData.company} onChange={handleChange} required />
+                  <input 
+                    type="text" 
+                    className="form-control shadow-none bg-light border-0" 
+                    name="company" 
+                    value={formData.company} 
+                    onChange={handleChange} 
+                    required 
+                    disabled={isCompanyRole}
+                  />
+                  {isCompanyRole && (
+                    <div className="form-text mt-1 text-primary small" style={{ fontSize: '0.75rem' }}>
+                      <i className="bi bi-lock-fill me-1"></i>Товар буде прив'язано до вашої компанії ({currentUser.company})
+                    </div>
+                  )}
                 </div>
                 
                 <div className="col-md-6">

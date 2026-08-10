@@ -5,7 +5,11 @@ import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
 import './ProductsManager.css'; 
 
-export default function ProductsManager() {
+export default function ProductsManager({ user }) {
+  const currentUser = user || JSON.parse(localStorage.getItem('userData') || '{}');
+  const isCompanyRole = currentUser.role === 'company';
+  const userCompany = currentUser.company || '';
+
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   
@@ -48,6 +52,9 @@ export default function ProductsManager() {
 
   const handleSaveProduct = async (id, productData) => {
     try {
+      if (isCompanyRole) {
+        productData.company = userCompany;
+      }
       const method = id ? 'PUT' : 'POST';
       const endpoint = id ? `/products/${id}` : `/products`;
       const res = await fetchApi(endpoint, {
@@ -110,8 +117,11 @@ export default function ProductsManager() {
 
   // Отримання унікальних категорій для фільтра
   const uniqueCategories = useMemo(() => {
-    return ['Всі', ...new Set(products.map(getCategoryName).filter(Boolean))];
-  }, [products]);
+    const relevantProducts = isCompanyRole 
+      ? products.filter(p => p.company && p.company.trim().toLowerCase() === userCompany.trim().toLowerCase())
+      : products;
+    return ['Всі', ...new Set(relevantProducts.map(getCategoryName).filter(Boolean))];
+  }, [products, isCompanyRole, userCompany]);
 
   // Обробник кліку по заголовку для сортування
   const requestSort = (key) => {
@@ -125,6 +135,11 @@ export default function ProductsManager() {
   // Фільтрація та сортування даних
   const processedProducts = useMemo(() => {
     let result = [...products];
+
+    // 0. Фільтрація за компанією для ролі Company
+    if (isCompanyRole && userCompany) {
+      result = result.filter(p => p.company && p.company.trim().toLowerCase() === userCompany.trim().toLowerCase());
+    }
 
     // 1. Пошук
     if (searchQuery.trim()) {
@@ -180,7 +195,7 @@ export default function ProductsManager() {
     }
 
     return result;
-  }, [products, searchQuery, filterCategory, filterStatus, sortConfig]);
+  }, [products, searchQuery, filterCategory, filterStatus, sortConfig, isCompanyRole, userCompany]);
 
   // Хелпер для іконки сортування
   const getSortIcon = (key) => {
@@ -195,8 +210,17 @@ export default function ProductsManager() {
       
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
-          <h4 className="mb-1 fw-bold text-dark">База товарів</h4>
-          <span className="text-muted small">Всього товарів: {products.length} {searchQuery || filterCategory !== 'Всі' || filterStatus !== 'Всі' ? `(відфільтровано: ${processedProducts.length})` : ''}</span>
+          <div className="d-flex align-items-center gap-2">
+            <h4 className="mb-1 fw-bold text-dark">База товарів</h4>
+            {isCompanyRole && (
+              <span className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-3 py-2">
+                <i className="bi bi-building me-1"></i> {userCompany}
+              </span>
+            )}
+          </div>
+          <span className="text-muted small">
+            {isCompanyRole ? `Товари фірми "${userCompany}": ${processedProducts.length}` : `Всього товарів: ${products.length} ${searchQuery || filterCategory !== 'Всі' || filterStatus !== 'Всі' ? `(відфільтровано: ${processedProducts.length})` : ''}`}
+          </span>
         </div>
         
         <div className="d-flex align-items-center flex-wrap gap-2">
@@ -266,6 +290,7 @@ export default function ProductsManager() {
         onClose={() => setIsModalOpen(false)} 
         onSave={handleSaveProduct} 
         initialData={currentProduct} 
+        user={currentUser}
       />
 
       <div className="table-responsive">

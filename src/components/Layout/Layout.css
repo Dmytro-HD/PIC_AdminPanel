@@ -12,22 +12,24 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  background-color: var(--bg-color, #f8fafc);
 }
 
 .main-content {
   padding: 24px;
   flex: 1;
+  background-color: var(--bg-color, #f8fafc);
 }
 
-/* Якщо вам потрібні плавні появи контенту, можна додати просту анімацію: */
+/* Плавна поява сторінок */
 .main-content > * {
-  animation: fadeIn 0.3s ease-in-out;
+  animation: fadeIn 0.25s ease-in-out;
 }
 
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;

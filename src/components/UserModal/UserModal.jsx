@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
 
-export default function UserModal({ isOpen, onClose, onSave, initialData }) {
+export default function UserModal({ isOpen, onClose, onSave, initialData, loggedInUser }) {
+  const isCompanyRole = loggedInUser?.role === 'company';
+  const userCompany = loggedInUser?.company || '';
+
   const [formData, setFormData] = useState({
     name: '',
     username: '',
     password: '', 
-    role: 'guest',
-    company: '',
+    role: isCompanyRole ? 'user' : 'guest',
+    company: isCompanyRole ? userCompany : '',
     networks: []
   });
 
@@ -38,14 +41,21 @@ export default function UserModal({ isOpen, onClose, onSave, initialData }) {
         name: initialData.name || '',
         username: initialData.username || '',
         password: '',
-        role: initialData.role || 'guest',
-        company: initialData.company || '',
+        role: isCompanyRole ? 'user' : (initialData.role || 'guest'),
+        company: isCompanyRole ? userCompany : (initialData.company || ''),
         networks: initialData.networks || []
       });
     } else {
-      setFormData({ name: '', username: '', password: '', role: 'guest', company: '', networks: [] });
+      setFormData({ 
+        name: '', 
+        username: '', 
+        password: '', 
+        role: isCompanyRole ? 'user' : 'guest', 
+        company: isCompanyRole ? userCompany : '', 
+        networks: [] 
+      });
     }
-  }, [initialData, isOpen]);
+  }, [initialData, isOpen, isCompanyRole, userCompany]);
 
   if (!isOpen) return null;
 
@@ -118,11 +128,23 @@ export default function UserModal({ isOpen, onClose, onSave, initialData }) {
               <div className="row mb-3">
                 <div className="col-md-6">
                   <label className="form-label text-muted small fw-medium mb-1">Роль *</label>
-                  <select className="form-select shadow-none bg-light border-0" name="role" value={formData.role} onChange={handleChange} required>
-                    <option value="admin">Admin (Повний доступ)</option>
-                    <option value="company">Company (Доступ до своїх)</option>
+                  <select 
+                    className="form-select shadow-none bg-light border-0" 
+                    name="role" 
+                    value={formData.role} 
+                    onChange={handleChange} 
+                    required
+                    disabled={isCompanyRole}
+                  >
+                    {!isCompanyRole && <option value="admin">Admin (Повний доступ)</option>}
+                    {!isCompanyRole && <option value="company">Company (Доступ до своїх)</option>}
                     <option value="user">User (Менеджер точки)</option>
                   </select>
+                  {isCompanyRole && (
+                    <div className="form-text mt-1 text-primary small" style={{ fontSize: '0.75rem' }}>
+                      <i className="bi bi-lock-fill me-1"></i>Ви можете створювати акаунти тільки з роллю User
+                    </div>
+                  )}
                 </div>
                 <div className="col-md-6">
                   <label className="form-label text-muted small fw-medium mb-1">Пароль {initialData ? '(тільки для зміни)' : '*'}</label>
@@ -140,7 +162,7 @@ export default function UserModal({ isOpen, onClose, onSave, initialData }) {
               {/* Умовне поле Company */}
               {showCompanyField && (
                 <div className="mb-3 p-3 bg-light rounded-3 border">
-                  <label className="form-label text-muted small fw-medium mb-1">Компанія / Фірма {formData.role === 'user' && '*'}</label>
+                  <label className="form-label text-muted small fw-medium mb-1">Компанія / Фірма *</label>
                   <input 
                     type="text" 
                     className="form-control shadow-none bg-white border" 
@@ -148,9 +170,16 @@ export default function UserModal({ isOpen, onClose, onSave, initialData }) {
                     value={formData.company} 
                     onChange={handleChange} 
                     required={formData.role === 'user'} 
+                    disabled={isCompanyRole}
                     placeholder="Назва компанії"
                   />
-                  {formData.role === 'user' && <div className="form-text mt-1" style={{ fontSize: '0.75rem' }}>Для ролі User це поле є обов'язковим.</div>}
+                  {isCompanyRole ? (
+                    <div className="form-text mt-1 text-primary small" style={{ fontSize: '0.75rem' }}>
+                      <i className="bi bi-lock-fill me-1"></i>Користувач буде автоматично прив'язаний до вашої фірми ({userCompany})
+                    </div>
+                  ) : (
+                    formData.role === 'user' && <div className="form-text mt-1" style={{ fontSize: '0.75rem' }}>Для ролі User це поле є обов'язковим.</div>
+                  )}
                 </div>
               )}
 
