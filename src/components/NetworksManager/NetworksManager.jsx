@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import NetworkModal from '../NetworkModal/NetworkModal';
-import { fetchApi } from '../../utils/api'; // Використовуємо новий API клієнт
+import { fetchApi } from '../../utils/api';
+import { toast } from '../../context/ToastContext';
 
 export default function NetworksManager() {
   const [networks, setNetworks] = useState([]);
@@ -18,7 +19,7 @@ export default function NetworksManager() {
       if (!res.ok) throw new Error("Помилка завантаження мереж");
       const data = await res.json();
       setNetworks(data);
-    } catch (err) { alert(err.message || "Помилка завантаження мереж"); }
+    } catch (err) { toast.error(err.message || "Помилка завантаження мереж"); }
     finally { setIsLoading(false); }
   };
 
@@ -47,16 +48,19 @@ export default function NetworksManager() {
       if (!res.ok) throw new Error("Помилка збереження мережі");
 
       setIsModalOpen(false);
+      toast.success(id ? "Мережу оновлено" : "Мережу створено");
       fetchData();
-    } catch (err) { alert(err.message); }
+    } catch (err) { toast.error(err.message); }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm("Дійсно видалити цю мережу? Це також відкріпить усі товари від неї!")) return;
     try {
-      await fetchApi(`/networks/${id}`, { method: 'DELETE' });
+      const res = await fetchApi(`/networks/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error("Помилка видалення мережі");
+      toast.success("Мережу видалено");
       fetchData();
-    } catch (err) { alert("Помилка видалення"); }
+    } catch (err) { toast.error(err.message || "Помилка видалення"); }
   };
 
   // Логіка сортування

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from '../../context/ToastContext';
 
 export default function CategoryModal({ isOpen, onClose, onSave, initialData }) {
   const [formData, setFormData] = useState({
@@ -31,7 +32,7 @@ export default function CategoryModal({ isOpen, onClose, onSave, initialData }) 
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name_en) return alert("Введіть оригінальну назву!");
+    if (!formData.name_en.trim()) return toast.warning("Введіть оригінальну назву!");
 
     const payload = {
       name_en: formData.name_en,

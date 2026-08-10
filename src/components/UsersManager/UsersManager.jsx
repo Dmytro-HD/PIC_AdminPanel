@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import UserModal from '../UserModal/UserModal';
 import { fetchApi } from '../../utils/api';
+import { toast } from '../../context/ToastContext';
 
 export default function UsersManager() {
   const [users, setUsers] = useState([]);
@@ -23,7 +24,7 @@ export default function UsersManager() {
       const data = await res.json();
       setUsers(data);
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     } finally {
       setIsLoading(false);
     }
@@ -50,16 +51,19 @@ export default function UsersManager() {
       }
       
       setIsModalOpen(false);
+      toast.success(id ? "Користувача оновлено" : "Користувача створено");
       fetchData();
-    } catch (err) { alert(err.message); }
+    } catch (err) { toast.error(err.message); }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm("Дійсно видалити цього користувача? Цю дію неможливо скасувати.")) return;
     try {
-      await fetchApi(`/users/${id}`, { method: 'DELETE' });
+      const res = await fetchApi(`/users/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error("Помилка видалення");
+      toast.success("Користувача видалено");
       fetchData();
-    } catch (err) { alert("Помилка видалення"); }
+    } catch (err) { toast.error(err.message || "Помилка видалення"); }
   };
 
   // Розумна фільтрація, пошук та сортування

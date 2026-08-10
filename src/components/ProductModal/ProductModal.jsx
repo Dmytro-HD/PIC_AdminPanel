@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { fetchApi } from '../../utils/api'; // Підключаємо наш клієнт для запитів
+import { fetchApi } from '../../utils/api';
+import { toast } from '../../context/ToastContext';
 
 export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
   const [formData, setFormData] = useState({
@@ -10,7 +11,8 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
     image: '',
     barcode: '',
     article: '',
-    volume: '' // Вже було у вашому стейті
+    volume: '',
+    isActive: true
   });
 
   const [categories, setCategories] = useState([]);
@@ -26,7 +28,7 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
         try {
           const res = await fetchApi('/categories');
           const data = await res.json();
-          setCategories(data.filter(c => c.isActive !== false));
+          setCategories(data.filter(c => c && c.isActive !== false));
         } catch (err) {
           console.error("Не вдалося завантажити категорії", err);
         } finally {
@@ -43,19 +45,47 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
 
   useEffect(() => {
     if (initialData) {
+      const getCategoryId = (cat) => {
+        if (!cat) return '';
+        if (typeof cat === 'object' && cat !== null) return cat._id || '';
+        return String(cat);
+      };
+
+      const getTranslationUk = (trans) => {
+        if (!trans) return '';
+        if (typeof trans === 'object' && trans !== null) {
+          if (typeof trans.get === 'function') return trans.get('uk') || '';
+          return trans.uk || '';
+        }
+        return '';
+      };
+
+      const getArticleDefault = (arts) => {
+        if (!arts) return '';
+        if (typeof arts === 'object' && arts !== null) {
+          if (typeof arts.get === 'function') return arts.get('default') || '';
+          return arts.default || '';
+        }
+        return '';
+      };
+
+      const volVal = initialData.volume !== undefined && initialData.volume !== null
+        ? String(initialData.volume)
+        : (initialData.Volume !== undefined && initialData.Volume !== null ? String(initialData.Volume) : '');
+
       setFormData({
         company: initialData.company || '',
         name_en: initialData.name_en || initialData.Name || '',
-        name_uk: initialData.translations?.uk || initialData.NameUkr || '',
-        category: typeof initialData.category === 'object' ? initialData.category._id : (initialData.category || ''),
+        name_uk: getTranslationUk(initialData.translations) || initialData.NameUkr || '',
+        category: getCategoryId(initialData.category),
         image: initialData.image || initialData.Image || '',
         barcode: initialData.barcode || initialData.Barcode || '',
-        article: initialData.articles?.default || initialData.Article || '',
-        volume: initialData.volume || initialData.Volume || '' // Додано підтягування volume
+        article: getArticleDefault(initialData.articles) || initialData.Article || '',
+        volume: volVal,
+        isActive: initialData.isActive !== false
       });
     } else {
-      // Додано volume до скидання стейту
-      setFormData({ company: '', name_en: '', name_uk: '', category: '', image: '', barcode: '', article: '', volume: '' });
+      setFormData({ company: '', name_en: '', name_uk: '', category: '', image: '', barcode: '', article: '', volume: '', isActive: true });
     }
   }, [initialData, isOpen]);
 
@@ -81,49 +111,62 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
   };
 
   const handleCreateCategory = async () => {
-    if (!newCatEn) return alert("Оригінальна назва категорії (EN) є обов'язковою!");
+    if (!newCatEn.trim()) return toast.warning("Оригінальна назва категорії (EN) є обов'язковою!");
     try {
       const res = await fetchApi('/categories', {
         method: 'POST',
         body: JSON.stringify({ 
-          name_en: newCatEn, 
-          translations: { uk: newCatUk }, 
+          name_en: newCatEn.trim(), 
+          translations: { uk: newCatUk.trim() }, 
           isActive: true 
         })
       });
-      if (!res.ok) throw new Error('Помилка створення категорії');
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || 'Помилка створення категорії');
+      }
       
       const createdCat = await res.json();
       
       setCategories([...categories, createdCat]);
       setFormData({ ...formData, category: createdCat._id });
+      toast.success("Категорію створено");
       
       setIsAddingNewCategory(false);
       setNewCatEn('');
       setNewCatUk('');
     } catch (err) {
-      alert(err.message);
+      toast.error(err.message);
     }
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (formData.barcode && formData.barcode.length !== 13) return alert("Штрих-код має містити рівно 13 цифр!");
-    if (!formData.name_en || !formData.company || !formData.category) return alert("Заповніть обов'язкові поля!");
+    if (!formData.barcode || formData.barcode.length !== 13) return toast.warning("Штрих-код є обов'язковим і має містити рівно 13 цифр!");
+    if (!formData.name_en.trim() || !formData.company.trim() || !formData.category) return toast.warning("Заповніть обов'язкові поля!");
     
+    let parsedVolume = null;
+    if (formData.volume !== '' && formData.volume !== null && formData.volume !== undefined) {
+      const num = parseFloat(String(formData.volume).replace(',', '.'));
+      parsedVolume = isNaN(num) ? null : num;
+    }
+
     const payload = {
-      company: formData.company,
-      name_en: formData.name_en,
-      barcode: formData.barcode,
-      image: formData.image,
+      company: formData.company.trim(),
+      name_en: formData.name_en.trim(),
+      barcode: formData.barcode.trim(),
+      image: formData.image.trim(),
       category: formData.category,
-      volume: formData.volume, // Додано volume у payload
-      translations: { uk: formData.name_uk },
-      articles: { default: formData.article }
+      volume: parsedVolume,
+      isActive: formData.isActive,
+      translations: { uk: formData.name_uk.trim() },
+      articles: { default: formData.article.trim() }
     };
 
     onSave(initialData ? initialData._id : null, payload);
   };
+
+  const isBarcodeInvalid = !formData.barcode || formData.barcode.length !== 13;
 
   return (
     <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(2px)' }}>
@@ -167,6 +210,13 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
                           {cat.translations?.uk || cat.name_en}
                         </option>
                       ))}
+
+                      {/* Якщо в товарі обрана категорія, якої немає в списку активних */}
+                      {formData.category && !categories.some(c => c._id === formData.category) && initialData?.category && (
+                        <option value={typeof initialData.category === 'object' ? initialData.category._id : initialData.category}>
+                          {typeof initialData.category === 'object' ? (initialData.category.translations?.uk || initialData.category.name_en) : initialData.category}
+                        </option>
+                      )}
                       
                       <option value="ADD_NEW" className="fw-bold text-primary">
                         + Додати нову категорію...
@@ -195,7 +245,7 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
                         <button type="button" className="btn btn-sm btn-light text-secondary px-3" onClick={() => setIsAddingNewCategory(false)}>
                           Скасувати
                         </button>
-                        <button type="button" className="btn btn-sm btn-primary px-3" onClick={handleCreateCategory} disabled={!newCatEn}>
+                        <button type="button" className="btn btn-sm btn-primary px-3" onClick={handleCreateCategory} disabled={!newCatEn.trim()}>
                           Зберегти
                         </button>
                       </div>
@@ -222,16 +272,35 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
                 </div>
                 <div className="col-md-6">
                   <label className="form-label text-muted small fw-medium mb-1">Штрих-код (13 цифр) *</label>
-                  <input type="text" className={`form-control shadow-none bg-light border-0 ${formData.barcode && formData.barcode.length !== 13 ? 'is-invalid' : ''}`} name="barcode" value={formData.barcode} onChange={handleChange} maxLength={13} required />
-                  {formData.barcode && formData.barcode.length !== 13 && <div className="invalid-feedback">Потрібно 13 цифр</div>}
+                  <input type="text" className={`form-control shadow-none bg-light border-0 ${isBarcodeInvalid ? 'is-invalid' : ''}`} name="barcode" value={formData.barcode} onChange={handleChange} maxLength={13} required />
+                  {isBarcodeInvalid && <div className="invalid-feedback">Потрібно 13 цифр</div>}
                 </div>
               </div>
 
-              {/* --- НОВИЙ БЛОК ДЛЯ VOLUME --- */}
               <div className="row mb-3">
                 <div className="col-md-6">
-                  <label className="form-label text-muted small fw-medium mb-1">Об'єм / Вага</label>
-                  <input type="text" className="form-control shadow-none bg-light border-0" name="volume" value={formData.volume} onChange={handleChange} placeholder="Напр. 500 мл" />
+                  <label className="form-label text-muted small fw-medium mb-1">Об'єм / Вага (в літрах або кг)</label>
+                  <input type="text" className="form-control shadow-none bg-light border-0" name="volume" value={formData.volume} onChange={handleChange} placeholder="Напр. 0.5" />
+                </div>
+              </div>
+
+              <div className="row mb-3">
+                <div className="col-12">
+                  <div className="form-check form-switch bg-light rounded p-3 border d-flex align-items-center justify-content-between">
+                    <label className="form-check-label fw-semibold text-dark mb-0 me-3" htmlFor="isActiveSwitch" style={{ cursor: 'pointer' }}>
+                      Активний товар (відображається в мобільному додатку)
+                    </label>
+                    <input 
+                      className="form-check-input ms-0 fs-5" 
+                      type="checkbox" 
+                      role="switch" 
+                      id="isActiveSwitch" 
+                      name="isActive" 
+                      checked={formData.isActive} 
+                      onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })} 
+                      style={{ cursor: 'pointer' }}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -252,7 +321,7 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData }) {
 
           <div className="modal-footer border-top-0 px-4 pb-4 pt-2">
             <button type="button" className="btn btn-light text-secondary rounded-pill px-4" onClick={onClose}>Скасувати</button>
-            <button type="submit" form="productForm" className="btn btn-primary rounded-pill px-4" disabled={formData.barcode && formData.barcode.length !== 13 || isAddingNewCategory}>
+            <button type="submit" form="productForm" className="btn btn-primary rounded-pill px-4" disabled={isBarcodeInvalid || isAddingNewCategory}>
               {initialData ? 'Зберегти зміни' : '+ Створити товар'}
             </button>
           </div>

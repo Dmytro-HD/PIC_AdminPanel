@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { fetchApi } from '../../utils/api';
+import { toast } from '../../context/ToastContext';
+import CopyNetworkProductsModal from './CopyNetworkProductsModal';
 
 export default function NetworkProductsManager() {
   const [links, setLinks] = useState([]);
@@ -17,6 +19,7 @@ export default function NetworkProductsManager() {
   // Стан для блокування кнопок при "швидкому кліканні" та масовому додаванні
   const [loadingIds, setLoadingIds] = useState([]);
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
+  const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
 
   const fetchAll = async () => {
     setIsLoading(true);
@@ -25,13 +28,13 @@ export default function NetworkProductsManager() {
       // Якщо у вас на бекенді саме /network-products-all, змініть його назад
       const [linksRes, prodsRes, netsRes] = await Promise.all([
         fetchApi('/network-products'), 
-        fetchApi('/products'),
+        fetchApi('/products?includeInactive=true'),
         fetchApi('/networks')
       ]);
       setLinks(await linksRes.json());
       setProducts(await prodsRes.json());
       setNetworks(await netsRes.json());
-    } catch (err) { alert("Помилка завантаження даних"); }
+    } catch (err) { toast.error("Помилка завантаження даних"); }
     finally { setIsLoading(false); }
   };
 
@@ -62,15 +65,17 @@ export default function NetworkProductsManager() {
     try {
       if (isLinked) {
         await fetchApi(`/network-products/${linkId}`, { method: 'DELETE' });
+        toast.success("Товар відкріплено");
       } else {
         await fetchApi('/network-products', {
           method: 'POST',
           body: JSON.stringify({ networkId: selectedNetwork, productId: productId })
         });
+        toast.success("Товар додано до мережі");
       }
       await fetchLinksOnly();
     } catch (err) { 
-      alert("Помилка синхронізації з сервером"); 
+      toast.error("Помилка синхронізації з сервером"); 
     } finally {
       setLoadingIds(prev => prev.filter(id => id !== productId));
     }
@@ -127,7 +132,7 @@ export default function NetworkProductsManager() {
     });
 
     if (unlinkedProducts.length === 0) {
-      return alert("Всі показані в таблиці товари вже додані до цієї мережі!");
+      return toast.info("Всі показані в таблиці товари вже додані до цієї мережі!");
     }
 
     if (!window.confirm(`Додати ${unlinkedProducts.length} товарів до обраної мережі?`)) return;
@@ -140,9 +145,10 @@ export default function NetworkProductsManager() {
           body: JSON.stringify({ networkId: selectedNetwork, productId: p._id })
         })
       ));
+      toast.success(`Успішно додано ${unlinkedProducts.length} товарів`);
       await fetchLinksOnly();
     } catch (err) {
-      alert("Виникла помилка під час масового додавання");
+      toast.error("Виникла помилка під час масового додавання");
     } finally {
       setIsBulkProcessing(false);
     }
@@ -244,6 +250,17 @@ export default function NetworkProductsManager() {
                 </select>
               </div>
 
+              {/* Скопіювати з іншої ТТ */}
+              <button 
+                className="btn btn-outline-primary d-flex align-items-center px-3" 
+                onClick={() => setIsCopyModalOpen(true)}
+                disabled={isBulkProcessing || !selectedNetwork}
+                style={{ height: '38px' }}
+                title="Скопіювати увесь асортимент з іншої торгової точки"
+              >
+                <i className="bi bi-copy me-2"></i> Скопіювати з іншої ТТ
+              </button>
+
               {/* Масове додавання */}
               <button 
                 className="btn btn-primary d-flex align-items-center px-3" 
@@ -259,6 +276,15 @@ export default function NetworkProductsManager() {
               </button>
             </div>
           </div>
+
+          <CopyNetworkProductsModal 
+            isOpen={isCopyModalOpen}
+            onClose={() => setIsCopyModalOpen(false)}
+            networks={networks}
+            targetNetworkId={selectedNetwork}
+            links={links}
+            onSuccess={fetchLinksOnly}
+          />
 
           {/* ТАБЛИЦЯ ТОВАРІВ */}
           <div className="table-responsive">
@@ -295,7 +321,9 @@ export default function NetworkProductsManager() {
                       </td>
                       <td>
                         <div className="d-flex flex-column">
-                          <span className="fw-semibold text-dark">{p.name_en}</span>
+                          <span className="fw-semibold text-dark">
+                            {p.name_en} {p.isActive === false && <span className="badge bg-secondary ms-1 fw-normal text-white" style={{ fontSize: '0.7rem' }}>Неактивний</span>}
+                          </span>
                           <span className="text-muted small">{p.translations?.uk || p.company}</span>
                         </div>
                       </td>

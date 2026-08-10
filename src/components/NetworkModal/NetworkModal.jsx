@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { toast } from '../../context/ToastContext';
 
 export default function NetworkModal({ isOpen, onClose, onSave, initialData }) {
   const [formData, setFormData] = useState({ name: '', address: '' });
@@ -20,7 +21,7 @@ export default function NetworkModal({ isOpen, onClose, onSave, initialData }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name) return alert("Введіть назву мережі!");
+    if (!formData.name.trim()) return toast.warning("Введіть назву мережі!");
     onSave(initialData ? initialData._id : null, formData);
   };
 

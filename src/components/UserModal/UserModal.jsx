@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchApi } from '../../utils/api';
+import { toast } from '../../context/ToastContext';
 
 export default function UserModal({ isOpen, onClose, onSave, initialData }) {
   const [formData, setFormData] = useState({
@@ -63,14 +64,14 @@ export default function UserModal({ isOpen, onClose, onSave, initialData }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.username) return alert("Ім'я та логін є обов'язковими!");
+    if (!formData.name.trim() || !formData.username.trim()) return toast.warning("Ім'я та логін є обов'язковими!");
     
     if (formData.role === 'user' && !formData.company) {
-      return alert("Користувач з роллю 'user' обов'язково повинен мати прив'язану фірму (company)!");
+      return toast.warning("Користувач з роллю 'user' обов'язково повинен мати прив'язану фірму (company)!");
     }
 
     if (!initialData && formData.role !== 'guest' && !formData.password) {
-      return alert("Пароль є обов'язковим для цієї ролі!");
+      return toast.warning("Пароль є обов'язковим для цієї ролі!");
     }
 
     const payload = { ...formData };

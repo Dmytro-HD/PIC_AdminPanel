@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { fetchApi } from '../../utils/api';
-// Припускаємо, що ви створите такий самий модал, як для товарів
+import { toast } from '../../context/ToastContext';
 import CategoryModal from '../CategoryModal/CategoryModal'; 
 import './CategoryManager.css';
 
@@ -22,7 +22,7 @@ export default function CategoryManager() {
       setCategories(data);
     } catch (err) {
       console.error(err);
-      alert("Помилка завантаження категорій");
+      toast.error("Помилка завантаження категорій");
     } finally {
       setIsLoading(false);
     }
@@ -43,16 +43,19 @@ export default function CategoryManager() {
       });
       if (!res.ok) throw new Error("Помилка збереження");
       setIsModalOpen(false);
+      toast.success(id ? "Категорію оновлено" : "Категорію створено");
       fetchData();
-    } catch (err) { alert(err.message); }
+    } catch (err) { toast.error(err.message); }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm("Дійсно видалити цю категорію? Усі товари в цій категорії залишаться без прив'язки.")) return;
     try {
-      await fetchApi(`/categories/${id}`, { method: 'DELETE' });
+      const res = await fetchApi(`/categories/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error("Помилка видалення");
+      toast.success("Категорію видалено");
       fetchData();
-    } catch (err) { alert("Помилка видалення"); }
+    } catch (err) { toast.error(err.message || "Помилка видалення"); }
   };
 
   // Логіка сортування

@@ -1,13 +1,16 @@
 import { useState, useEffect, useMemo } from 'react';
 import ProductModal from '../ProductModal/ProductModal';
 import { fetchApi } from '../../utils/api';
+import { toast } from '../../context/ToastContext';
 import './ProductsManager.css'; 
 
 export default function ProductsManager() {
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   
+  const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('Всі');
+  const [filterStatus, setFilterStatus] = useState('Всі');
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -16,13 +19,13 @@ export default function ProductsManager() {
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      const res = await fetchApi('/products');
+      const res = await fetchApi('/products?includeInactive=true');
       if (!res.ok) throw new Error("Помилка завантаження");
       const data = await res.json();
       setProducts(data);
     } catch (err) {
       console.error(err);
-      alert("Помилка завантаження товарів");
+      toast.error("Помилка завантаження товарів");
     } finally {
       setIsLoading(false);
     }
@@ -41,27 +44,56 @@ export default function ProductsManager() {
         method: method,
         body: JSON.stringify(productData)
       });
-      if (!res.ok) throw new Error("Помилка збереження");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        let msg = errData.message || "Помилка збереження";
+        if (msg.includes("E11000") && msg.includes("barcode")) {
+          msg = "Товар з таким штрих-кодом вже існує в системі!";
+        }
+        throw new Error(msg);
+      }
       setIsModalOpen(false);
+      toast.success(id ? "Зміни збережено" : "Товар успішно додано");
       fetchData();
-    } catch (err) { alert(err.message); }
+    } catch (err) { 
+      toast.error(err.message); 
+    }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm("Дійсно видалити цей товар?")) return;
     try {
-      await fetchApi(`/products/${id}`, { method: 'DELETE' });
+      const res = await fetchApi(`/products/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || "Помилка видалення");
+      }
+      toast.success("Товар видалено");
       fetchData();
-    } catch (err) { alert("Помилка видалення"); }
+    } catch (err) { toast.error(err.message); }
+  };
+
+  const toggleProductStatus = async (product) => {
+    try {
+      const newStatus = product.isActive === false ? true : false;
+      const res = await fetchApi(`/products/${product._id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ isActive: newStatus })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || "Помилка зміни статусу");
+      }
+      toast.success(newStatus ? "Товар активовано" : "Товар деактивовано");
+      fetchData();
+    } catch (err) { toast.error(err.message); }
   };
 
   // Хелпер для назви категорії
   const getCategoryName = (p) => {
-    // Якщо бекенд робить .populate('category')
     if (p.category && typeof p.category === 'object') {
       return p.category.translations?.uk || p.category.name_en || 'Не визначено';
     }
-    // Якщо бекенд не робить populate, p.category - це просто рядок ID
     if (typeof p.category === 'string') return `ID: ${p.category.substring(0, 6)}...`;
     return 'Не визначено';
   };
@@ -80,16 +112,35 @@ export default function ProductsManager() {
     setSortConfig({ key, direction });
   };
 
-  // Фільтрація та сортування даних (виконується автоматично при зміні станів)
+  // Фільтрація та сортування даних
   const processedProducts = useMemo(() => {
     let result = [...products];
 
-    // 1. Фільтрація
+    // 1. Пошук
+    if (searchQuery.trim()) {
+      const lowerQuery = searchQuery.toLowerCase();
+      result = result.filter(p => 
+        (p.name_en && p.name_en.toLowerCase().includes(lowerQuery)) ||
+        (p.translations?.uk && p.translations.uk.toLowerCase().includes(lowerQuery)) ||
+        (p.barcode && p.barcode.includes(searchQuery)) ||
+        (p.articles?.default && p.articles.default.toLowerCase().includes(lowerQuery)) ||
+        (p.company && p.company.toLowerCase().includes(lowerQuery))
+      );
+    }
+
+    // 2. Фільтрація за категорією
     if (filterCategory !== 'Всі') {
       result = result.filter(p => getCategoryName(p) === filterCategory);
     }
 
-    // 2. Сортування
+    // 3. Фільтрація за статусом
+    if (filterStatus === 'Активні') {
+      result = result.filter(p => p.isActive !== false);
+    } else if (filterStatus === 'Неактивні') {
+      result = result.filter(p => p.isActive === false);
+    }
+
+    // 4. Сортування
     if (sortConfig.key) {
       result.sort((a, b) => {
         let aValue = '';
@@ -119,7 +170,7 @@ export default function ProductsManager() {
     }
 
     return result;
-  }, [products, filterCategory, sortConfig]);
+  }, [products, searchQuery, filterCategory, filterStatus, sortConfig]);
 
   // Хелпер для іконки сортування
   const getSortIcon = (key) => {
@@ -135,11 +186,26 @@ export default function ProductsManager() {
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
           <h4 className="mb-1 fw-bold text-dark">База товарів</h4>
-          <span className="text-muted small">Всього товарів: {products.length}</span>
+          <span className="text-muted small">Всього товарів: {products.length} {searchQuery || filterCategory !== 'Всі' || filterStatus !== 'Всі' ? `(відфільтровано: ${processedProducts.length})` : ''}</span>
         </div>
         
-        <div className="d-flex align-items-center gap-3">
+        <div className="d-flex align-items-center flex-wrap gap-2">
           
+          {/* Пошук */}
+          <div className="input-group" style={{ width: '200px' }}>
+            <span className="input-group-text bg-white border text-muted">
+              <i className="bi bi-search"></i>
+            </span>
+            <input 
+              type="text" 
+              className="form-control border-start-0 shadow-none px-0" 
+              placeholder="Пошук..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          {/* Фільтр категорій */}
           <div className="input-group" style={{ width: 'auto' }}>
             <span className="input-group-text bg-white border text-muted">
               <i className="bi bi-funnel"></i>
@@ -148,11 +214,23 @@ export default function ProductsManager() {
               className="form-select border shadow-none" 
               value={filterCategory} 
               onChange={(e) => setFilterCategory(e.target.value)}
-              style={{ minWidth: '160px', cursor: 'pointer' }}
+              style={{ minWidth: '140px', cursor: 'pointer' }}
             >
               {uniqueCategories.map(cat => <option key={cat} value={cat}>{cat}</option>)}
             </select>
           </div>
+
+          {/* Фільтр статусу */}
+          <select 
+            className="form-select border shadow-none" 
+            value={filterStatus} 
+            onChange={(e) => setFilterStatus(e.target.value)}
+            style={{ width: '130px', cursor: 'pointer' }}
+          >
+            <option value="Всі">Всі статуси</option>
+            <option value="Активні">Активні</option>
+            <option value="Неактивні">Неактивні</option>
+          </select>
 
           <button 
             className="btn btn-outline-secondary d-flex align-items-center justify-content-center px-3" 
@@ -189,10 +267,10 @@ export default function ProductsManager() {
           <table className="table table-borderless align-middle mb-0 custom-table">
             <thead className="text-muted small border-bottom">
               <tr>
-                <th style={{ width: '10%', paddingBottom: '1rem' }}>Фото</th>
+                <th style={{ width: '8%', paddingBottom: '1rem' }}>Фото</th>
                 
                 <th 
-                  style={{ width: '35%', paddingBottom: '1rem', cursor: 'pointer' }} 
+                  style={{ width: '32%', paddingBottom: '1rem', cursor: 'pointer' }} 
                   onClick={() => requestSort('name')}
                   className="sortable-header"
                 >
@@ -200,7 +278,7 @@ export default function ProductsManager() {
                 </th>
                 
                 <th 
-                  style={{ width: '25%', paddingBottom: '1rem', cursor: 'pointer' }} 
+                  style={{ width: '22%', paddingBottom: '1rem', cursor: 'pointer' }} 
                   onClick={() => requestSort('article')}
                   className="sortable-header"
                 >
@@ -208,11 +286,15 @@ export default function ProductsManager() {
                 </th>
                 
                 <th 
-                  style={{ width: '20%', paddingBottom: '1rem', cursor: 'pointer' }} 
+                  style={{ width: '18%', paddingBottom: '1rem', cursor: 'pointer' }} 
                   onClick={() => requestSort('category')}
                   className="sortable-header"
                 >
                   Категорія {getSortIcon('category')}
+                </th>
+
+                <th style={{ width: '10%', paddingBottom: '1rem' }} className="text-center">
+                  Статус
                 </th>
                 
                 <th style={{ width: '10%', paddingBottom: '1rem' }} className="text-end">Дії</th>
@@ -240,12 +322,27 @@ export default function ProductsManager() {
                     <div className="d-flex flex-column text-muted small">
                       <span>Арт: <strong className="text-dark">{p.articles?.default || '-'}</strong></span>
                       <span>Код: {p.barcode || '-'}</span>
+                      {p.volume !== undefined && p.volume !== null && <span>Об'єм: {p.volume}л</span>}
                     </div>
                   </td>
                   <td>
                     <span className="badge bg-light text-secondary border px-2 py-1 fw-normal rounded-pill">
                       {getCategoryName(p)}
                     </span>
+                  </td>
+                  <td className="text-center">
+                    <button 
+                      type="button" 
+                      className={`btn btn-sm border px-2 py-1 rounded-pill fw-normal small ${p.isActive !== false ? 'btn-light text-success border-success border-opacity-25' : 'btn-light text-secondary border-secondary border-opacity-25'}`}
+                      onClick={() => toggleProductStatus(p)}
+                      title="Натисніть для зміни статусу"
+                    >
+                      {p.isActive !== false ? (
+                        <><i className="bi bi-check-circle-fill me-1 text-success"></i>Активний</>
+                      ) : (
+                        <><i className="bi bi-pause-circle-fill me-1 text-secondary"></i>Неактивний</>
+                      )}
+                    </button>
                   </td>
                   <td className="text-end">
                     <button 
@@ -265,7 +362,7 @@ export default function ProductsManager() {
               ))}
               {processedProducts.length === 0 && (
                 <tr>
-                  <td colSpan="5" className="text-center py-5 text-muted">
+                  <td colSpan="6" className="text-center py-5 text-muted">
                     <i className="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
                     Нічого не знайдено
                   </td>
