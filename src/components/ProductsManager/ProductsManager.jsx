@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import ProductModal from '../ProductModal/ProductModal';
+import ProductNetworksModal from './ProductNetworksModal';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
 import './ProductsManager.css'; 
@@ -15,6 +16,15 @@ export default function ProductsManager() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentProduct, setCurrentProduct] = useState(null);
+
+  // Стан для модалки прив'язки до ТТ
+  const [isNetworksModalOpen, setIsNetworksModalOpen] = useState(false);
+  const [networksModalProduct, setNetworksModalProduct] = useState(null);
+
+  const openNetworksModal = (product) => {
+    setNetworksModalProduct(product);
+    setIsNetworksModalOpen(true);
+  };
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -346,14 +356,26 @@ export default function ProductsManager() {
                   </td>
                   <td className="text-end">
                     <button 
+                      type="button"
+                      className="btn btn-sm btn-light text-success border-0 me-2 rounded-circle action-btn" 
+                      onClick={() => openNetworksModal(p)}
+                      title="Прив'язати товар до точок продажу (ТТ)"
+                    >
+                      <i className="bi bi-shop"></i>
+                    </button>
+                    <button 
+                      type="button"
                       className="btn btn-sm btn-light text-primary border-0 me-2 rounded-circle action-btn" 
                       onClick={() => openEditModal(p)}
+                      title="Редагувати"
                     >
                       <i className="bi bi-pencil-square"></i>
                     </button>
                     <button 
+                      type="button"
                       className="btn btn-sm btn-light text-danger border-0 rounded-circle action-btn" 
                       onClick={() => handleDelete(p._id)}
+                      title="Видалити"
                     >
                       <i className="bi bi-trash"></i>
                     </button>
@@ -372,6 +394,14 @@ export default function ProductsManager() {
           </table>
         )}
       </div>
+
+      {isNetworksModalOpen && (
+        <ProductNetworksModal
+          isOpen={isNetworksModalOpen}
+          onClose={() => setIsNetworksModalOpen(false)}
+          product={networksModalProduct}
+        />
+      )}
     </div>
   );
 }
