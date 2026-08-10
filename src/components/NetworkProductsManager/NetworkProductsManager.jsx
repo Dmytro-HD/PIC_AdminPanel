@@ -18,6 +18,7 @@ export default function NetworkProductsManager({ user }) {
   
   // Фільтри та сортування
   const [filterCategory, setFilterCategory] = useState('Всі');
+  const [filterCompany, setFilterCompany] = useState('Всі');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState('name'); // 'name' | 'linked_first' | 'unlinked_first'
 
@@ -57,6 +58,11 @@ export default function NetworkProductsManager({ user }) {
     }
     return products;
   }, [products, isCompanyRole, userCompany]);
+
+  // Отримання унікальних компаній для фільтра (для Admin)
+  const uniqueCompanies = useMemo(() => {
+    return ['Всі', ...new Set(relevantProducts.map(p => p.company).filter(Boolean))];
+  }, [relevantProducts]);
 
   // Хелпер для назви категорії
   const getCategoryName = (p) => {
@@ -114,8 +120,14 @@ export default function NetworkProductsManager({ user }) {
         (p.name_en && p.name_en.toLowerCase().includes(lowerQuery)) ||
         (p.translations?.uk && p.translations.uk.toLowerCase().includes(lowerQuery)) ||
         (p.barcode && p.barcode.includes(searchQuery)) ||
-        (p.articles?.default && p.articles.default.toLowerCase().includes(lowerQuery))
+        (p.articles?.default && p.articles.default.toLowerCase().includes(lowerQuery)) ||
+        (p.company && p.company.toLowerCase().includes(lowerQuery))
       );
+    }
+
+    // Фільтр за компанією (для Admin)
+    if (!isCompanyRole && filterCompany !== 'Всі') {
+      result = result.filter(p => p.company && p.company.trim().toLowerCase() === filterCompany.trim().toLowerCase());
     }
 
     // Фільтр за категорією
@@ -281,6 +293,26 @@ export default function NetworkProductsManager({ user }) {
                   <option value="unlinked_first">Спочатку відсутні</option>
                 </select>
               </div>
+
+              {/* Фільтр компаній (для Admin) */}
+              {!isCompanyRole && (
+                <div className="input-group" style={{ width: 'auto' }}>
+                  <span className="input-group-text bg-white border text-muted">
+                    <i className="bi bi-building"></i>
+                  </span>
+                  <select 
+                    className="form-select border shadow-none" 
+                    value={filterCompany} 
+                    onChange={(e) => setFilterCompany(e.target.value)}
+                    style={{ minWidth: '150px', cursor: 'pointer' }}
+                  >
+                    <option value="Всі">Всі компанії</option>
+                    {uniqueCompanies.filter(c => c !== 'Всі').map(comp => (
+                      <option key={comp} value={comp}>{comp}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Фільтр категорій */}
               <div className="input-group" style={{ width: 'auto' }}>

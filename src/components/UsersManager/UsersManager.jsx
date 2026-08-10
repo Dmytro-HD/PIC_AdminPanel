@@ -14,6 +14,7 @@ export default function UsersManager({ user }) {
   // Фільтри та сортування
   const [sortConfig, setSortConfig] = useState({ key: 'name', direction: 'asc' });
   const [filterRole, setFilterRole] = useState('Всі');
+  const [filterCompany, setFilterCompany] = useState('Всі');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Стан для модального вікна
@@ -35,6 +36,11 @@ export default function UsersManager({ user }) {
   };
 
   useEffect(() => { fetchData(); }, []);
+
+  // Отримання унікальних компаній для фільтра
+  const uniqueCompanies = useMemo(() => {
+    return ['Всі', ...new Set(users.map(u => u.company).filter(Boolean))];
+  }, [users]);
 
   const openAddModal = () => { setCurrentUser(null); setIsModalOpen(true); };
   const openEditModal = (u) => { setCurrentUser(u); setIsModalOpen(true); };
@@ -81,6 +87,8 @@ export default function UsersManager({ user }) {
     // Фільтрація за компанією для ролі Company (лише їхні користувачі з роллю User)
     if (isCompanyRole && userCompany) {
       result = result.filter(u => u.company && u.company.trim().toLowerCase() === userCompany.trim().toLowerCase() && u.role === 'user');
+    } else if (filterCompany !== 'Всі') {
+      result = result.filter(u => u.company && u.company.trim().toLowerCase() === filterCompany.trim().toLowerCase());
     }
 
     // Пошук
@@ -112,7 +120,7 @@ export default function UsersManager({ user }) {
     }
 
     return result;
-  }, [users, filterRole, searchQuery, sortConfig, isCompanyRole, userCompany]);
+  }, [users, filterRole, filterCompany, searchQuery, sortConfig, isCompanyRole, userCompany]);
 
   const requestSort = (key) => {
     let direction = 'asc';
@@ -150,7 +158,7 @@ export default function UsersManager({ user }) {
             )}
           </div>
           <span className="text-muted small">
-            {isCompanyRole ? `Менеджери точок фірми "${userCompany}": ${processedUsers.length}` : `Всього акаунтів: ${users.length}`}
+            {isCompanyRole ? `Менеджери точок фірми "${userCompany}": ${processedUsers.length}` : `Всього акаунтів: ${users.length} ${searchQuery || filterRole !== 'Всі' || filterCompany !== 'Всі' ? `(відфільтровано: ${processedUsers.length})` : ''}`}
           </span>
         </div>
         
@@ -166,6 +174,24 @@ export default function UsersManager({ user }) {
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
+
+          {/* Фільтр компаній (для Admin) */}
+          {!isCompanyRole && (
+            <div className="input-group" style={{ width: 'auto' }}>
+              <span className="input-group-text bg-white border text-muted"><i className="bi bi-building"></i></span>
+              <select 
+                className="form-select border shadow-none" 
+                value={filterCompany} 
+                onChange={(e) => setFilterCompany(e.target.value)}
+                style={{ minWidth: '150px', cursor: 'pointer' }}
+              >
+                <option value="Всі">Всі компанії</option>
+                {uniqueCompanies.filter(c => c !== 'Всі').map(comp => (
+                  <option key={comp} value={comp}>{comp}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Фільтр ролей (тільки для Admin) */}
           {!isCompanyRole && (

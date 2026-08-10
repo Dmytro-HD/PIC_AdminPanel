@@ -15,6 +15,7 @@ export default function ProductsManager({ user }) {
   
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('Всі');
+  const [filterCompany, setFilterCompany] = useState('Всі');
   const [filterStatus, setFilterStatus] = useState('Всі');
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
 
@@ -123,6 +124,11 @@ export default function ProductsManager({ user }) {
     return ['Всі', ...new Set(relevantProducts.map(getCategoryName).filter(Boolean))];
   }, [products, isCompanyRole, userCompany]);
 
+  // Отримання унікальних компаній для фільтра (для Admin)
+  const uniqueCompanies = useMemo(() => {
+    return ['Всі', ...new Set(products.map(p => p.company).filter(Boolean))];
+  }, [products]);
+
   // Обробник кліку по заголовку для сортування
   const requestSort = (key) => {
     let direction = 'asc';
@@ -139,6 +145,8 @@ export default function ProductsManager({ user }) {
     // 0. Фільтрація за компанією для ролі Company
     if (isCompanyRole && userCompany) {
       result = result.filter(p => p.company && p.company.trim().toLowerCase() === userCompany.trim().toLowerCase());
+    } else if (filterCompany !== 'Всі') {
+      result = result.filter(p => p.company && p.company.trim().toLowerCase() === filterCompany.trim().toLowerCase());
     }
 
     // 1. Пошук
@@ -195,7 +203,7 @@ export default function ProductsManager({ user }) {
     }
 
     return result;
-  }, [products, searchQuery, filterCategory, filterStatus, sortConfig, isCompanyRole, userCompany]);
+  }, [products, searchQuery, filterCategory, filterCompany, filterStatus, sortConfig, isCompanyRole, userCompany]);
 
   // Хелпер для іконки сортування
   const getSortIcon = (key) => {
@@ -219,7 +227,7 @@ export default function ProductsManager({ user }) {
             )}
           </div>
           <span className="text-muted small">
-            {isCompanyRole ? `Товари фірми "${userCompany}": ${processedProducts.length}` : `Всього товарів: ${products.length} ${searchQuery || filterCategory !== 'Всі' || filterStatus !== 'Всі' ? `(відфільтровано: ${processedProducts.length})` : ''}`}
+            {isCompanyRole ? `Товари фірми "${userCompany}": ${processedProducts.length}` : `Всього товарів: ${products.length} ${searchQuery || filterCategory !== 'Всі' || filterCompany !== 'Всі' || filterStatus !== 'Всі' ? `(відфільтровано: ${processedProducts.length})` : ''}`}
           </span>
         </div>
         
@@ -238,6 +246,26 @@ export default function ProductsManager({ user }) {
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
+
+          {/* Фільтр компаній (для Admin) */}
+          {!isCompanyRole && (
+            <div className="input-group" style={{ width: 'auto' }}>
+              <span className="input-group-text bg-white border text-muted">
+                <i className="bi bi-building"></i>
+              </span>
+              <select 
+                className="form-select border shadow-none" 
+                value={filterCompany} 
+                onChange={(e) => setFilterCompany(e.target.value)}
+                style={{ minWidth: '150px', cursor: 'pointer' }}
+              >
+                <option value="Всі">Всі компанії</option>
+                {uniqueCompanies.filter(c => c !== 'Всі').map(comp => (
+                  <option key={comp} value={comp}>{comp}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Фільтр категорій */}
           <div className="input-group" style={{ width: 'auto' }}>
