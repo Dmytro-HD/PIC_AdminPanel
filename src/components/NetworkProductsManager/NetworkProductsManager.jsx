@@ -12,9 +12,10 @@ export default function NetworkProductsManager() {
   // Обрана мережа
   const [selectedNetwork, setSelectedNetwork] = useState('');
   
-  // Фільтри
+  // Фільтри та сортування
   const [filterCategory, setFilterCategory] = useState('Всі');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('name'); // 'name' | 'linked_first' | 'unlinked_first'
 
   // Стан для блокування кнопок при "швидкому кліканні" та масовому додаванні
   const [loadingIds, setLoadingIds] = useState([]);
@@ -24,8 +25,6 @@ export default function NetworkProductsManager() {
   const fetchAll = async () => {
     setIsLoading(true);
     try {
-      // Зверніть увагу: я змінив endpoint links на /network-products (стандартний REST)
-      // Якщо у вас на бекенді саме /network-products-all, змініть його назад
       const [linksRes, prodsRes, netsRes] = await Promise.all([
         fetchApi('/network-products'), 
         fetchApi('/products?includeInactive=true'),
@@ -62,6 +61,14 @@ export default function NetworkProductsManager() {
 
     setLoadingIds(prev => [...prev, productId]);
 
+    // Оптимістичне оновлення для миттєвого відгуку без смикання
+    if (isLinked) {
+      setLinks(prev => prev.filter(l => l._id !== linkId));
+    } else {
+      const tempId = 'temp_' + Date.now();
+      setLinks(prev => [...prev, { _id: tempId, networkId: selectedNetwork, productId }]);
+    }
+
     try {
       if (isLinked) {
         await fetchApi(`/network-products/${linkId}`, { method: 'DELETE' });
@@ -76,6 +83,7 @@ export default function NetworkProductsManager() {
       await fetchLinksOnly();
     } catch (err) { 
       toast.error("Помилка синхронізації з сервером"); 
+      await fetchLinksOnly();
     } finally {
       setLoadingIds(prev => prev.filter(id => id !== productId));
     }
@@ -103,25 +111,34 @@ export default function NetworkProductsManager() {
       result = result.filter(p => getCategoryName(p) === filterCategory);
     }
 
-    // Сортування: спочатку ті, що вже додані в мережу
-    if (selectedNetwork) {
-      // Враховуємо, що productId може бути об'єктом (якщо populate) або рядком
-      const linkedProductIds = new Set(links
-        .filter(l => l.networkId === selectedNetwork)
-        .map(l => typeof l.productId === 'object' ? l.productId._id : l.productId)
-      );
-      
+    const linkedProductIds = new Set(links
+      .filter(l => l.networkId === selectedNetwork)
+      .map(l => typeof l.productId === 'object' ? l.productId._id : l.productId)
+    );
+
+    if (sortBy === 'linked_first') {
       result.sort((a, b) => {
         const isALinked = linkedProductIds.has(a._id);
         const isBLinked = linkedProductIds.has(b._id);
         if (isALinked && !isBLinked) return -1;
         if (!isALinked && isBLinked) return 1;
-        return 0;
+        return (a.name_en || '').localeCompare(b.name_en || '');
       });
+    } else if (sortBy === 'unlinked_first') {
+      result.sort((a, b) => {
+        const isALinked = linkedProductIds.has(a._id);
+        const isBLinked = linkedProductIds.has(b._id);
+        if (!isALinked && isBLinked) return -1;
+        if (isALinked && !isBLinked) return 1;
+        return (a.name_en || '').localeCompare(b.name_en || '');
+      });
+    } else {
+      // За замовчуванням: 'name' — СТАБІЛЬНЕ сортування за назвою, що не прокручує список!
+      result.sort((a, b) => (a.name_en || '').localeCompare(b.name_en || ''));
     }
 
     return result;
-  }, [products, links, filterCategory, selectedNetwork, searchQuery]);
+  }, [products, links, filterCategory, selectedNetwork, searchQuery, sortBy]);
 
   // МАСОВЕ ДОДАВАННЯ
   const handleAddAllFiltered = async () => {
@@ -235,6 +252,24 @@ export default function NetworkProductsManager() {
                 />
               </div>
 
+              {/* Сортування */}
+              <div className="input-group" style={{ width: 'auto' }}>
+                <span className="input-group-text bg-white border text-muted">
+                  <i className="bi bi-sort-down"></i>
+                </span>
+                <select 
+                  className="form-select border shadow-none" 
+                  value={sortBy} 
+                  onChange={(e) => setSortBy(e.target.value)}
+                  style={{ minWidth: '160px', cursor: 'pointer' }}
+                  title="Сортування списку"
+                >
+                  <option value="name">За назвою (A-Z)</option>
+                  <option value="linked_first">Спочатку в асортименті</option>
+                  <option value="unlinked_first">Спочатку відсутні</option>
+                </select>
+              </div>
+
               {/* Фільтр категорій */}
               <div className="input-group" style={{ width: 'auto' }}>
                 <span className="input-group-text bg-white border text-muted">
@@ -252,6 +287,7 @@ export default function NetworkProductsManager() {
 
               {/* Скопіювати з іншої ТТ */}
               <button 
+                type="button"
                 className="btn btn-outline-primary d-flex align-items-center px-3" 
                 onClick={() => setIsCopyModalOpen(true)}
                 disabled={isBulkProcessing || !selectedNetwork}
@@ -263,6 +299,7 @@ export default function NetworkProductsManager() {
 
               {/* Масове додавання */}
               <button 
+                type="button"
                 className="btn btn-primary d-flex align-items-center px-3" 
                 onClick={handleAddAllFiltered}
                 disabled={isBulkProcessing || processedProducts.length === 0}
@@ -346,6 +383,7 @@ export default function NetworkProductsManager() {
                       </td>
                       <td className="text-end">
                         <button 
+                          type="button"
                           className={`btn btn-sm rounded-pill px-3 fw-medium ${isLinked ? 'btn-outline-danger' : 'btn-outline-primary'}`}
                           onClick={() => toggleProductInNetwork(p._id, isLinked, existingLink?._id)}
                           disabled={isBtnLoading || isBulkProcessing}
