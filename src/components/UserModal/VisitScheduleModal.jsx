@@ -42,23 +42,23 @@ export default function VisitScheduleModal({ user, onClose, onSave, draft = fals
   };
   return <div className="modal show d-block" role="dialog" aria-modal="true" aria-labelledby="schedule-modal-title"
     style={{ backgroundColor: 'rgba(15,23,42,.5)' }}>
-    <div className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-md-down">
+    <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
       <div className="modal-content border-0 rounded-4 shadow-lg">
-        <div className="modal-header px-4">
-          <div><h4 id="schedule-modal-title" className="modal-title fw-bold">Графік торгових точок</h4>
+        <div className="modal-header px-3 py-2">
+          <div><h5 id="schedule-modal-title" className="modal-title fw-semibold">Графік ТТ</h5>
             <div className="text-muted small">{user.name || 'Новий користувач'}</div></div>
           <button type="button" className="btn-close" aria-label="Закрити" disabled={saving} onClick={onClose} />
         </div>
-        <div className="modal-body p-3 p-md-4">
+        <div className="modal-body p-3">
           {error && <div className="alert alert-danger">{error}</div>}
           <VisitScheduleEditor networks={networks} selectedIds={selectedIds} schedule={schedule}
             loading={loading} disabled={saving} onToggleNetwork={toggleNetwork} onToggleDay={toggleDay} onSetDays={setDays} />
         </div>
-        <div className="modal-footer justify-content-between px-4">
-          <span className="small text-muted">{draft ? 'Застосуйте графік, потім збережіть користувача.' : 'Зміни зберігаються окремо від інших даних користувача.'}</span>
+        <div className="modal-footer px-3 py-2">
+          {draft && <span className="small text-muted me-auto">Після застосування збережіть користувача.</span>}
           <div className="d-flex gap-2"><button className="btn btn-light" disabled={saving} onClick={onClose}>Скасувати</button>
             <button className="btn btn-primary" disabled={saving || loading || !loaded} onClick={save}>
-              {saving ? 'Збереження…' : draft ? 'Застосувати графік' : 'Зберегти графік'}
+              {saving ? 'Збереження…' : draft ? 'Застосувати' : 'Зберегти'}
             </button></div>
         </div>
       </div>
