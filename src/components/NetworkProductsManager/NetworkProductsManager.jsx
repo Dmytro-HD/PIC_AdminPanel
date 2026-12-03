@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
 import CopyNetworkProductsModal from './CopyNetworkProductsModal';
+import AssortmentMatrices from './AssortmentMatrices';
 
 export default function NetworkProductsManager({ user }) {
   const currentUser = user || JSON.parse(localStorage.getItem('userData') || '{}');
@@ -27,6 +28,8 @@ export default function NetworkProductsManager({ user }) {
   const [loadingIds, setLoadingIds] = useState([]);
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
   const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
+  const [matrixBusy, setMatrixBusy] = useState(false);
+  const expectedMatrixId = networks.find(network => network._id === selectedNetwork)?.activeMatrixId || null;
 
   const fetchAll = async () => {
     setIsLoading(true);
@@ -36,6 +39,7 @@ export default function NetworkProductsManager({ user }) {
         fetchApi('/products?includeInactive=true'),
         fetchApi('/networks')
       ]);
+      if (![linksRes, prodsRes, netsRes].every(res => res.ok)) throw new Error('Помилка завантаження асортименту');
       setLinks(await linksRes.json());
       setProducts(await prodsRes.json());
       setNetworks(await netsRes.json());
@@ -46,6 +50,7 @@ export default function NetworkProductsManager({ user }) {
   const fetchLinksOnly = async () => {
     try {
       const res = await fetchApi('/network-products');
+      if (!res.ok) throw new Error('Помилка оновлення асортименту');
       setLinks(await res.json());
     } catch (err) {  logger.error('operation.failed', { error: err, source: 'NetworkProductsManager' }); }
   };
@@ -76,7 +81,7 @@ export default function NetworkProductsManager({ user }) {
 
   // ОДИНАРНЕ ДОДАВАННЯ / ВИДАЛЕННЯ
   const toggleProductInNetwork = async (productId, isLinked, linkId) => {
-    if (!selectedNetwork || loadingIds.includes(productId)) return;
+    if (!selectedNetwork || matrixBusy || isBulkProcessing || loadingIds.includes(productId)) return;
 
     setLoadingIds(prev => [...prev, productId]);
 
@@ -90,13 +95,15 @@ export default function NetworkProductsManager({ user }) {
 
     try {
       if (isLinked) {
-        await fetchApi(`/network-products/${linkId}`, { method: 'DELETE' });
+        const res = await fetchApi(`/network-products/${linkId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error((await res.json()).message || 'Не вдалося відкріпити товар');
         toast.success("Товар відкріплено");
       } else {
-        await fetchApi('/network-products', {
+        const res = await fetchApi('/network-products', {
           method: 'POST',
-          body: JSON.stringify({ networkId: selectedNetwork, productId: productId })
+          body: JSON.stringify({ networkId: selectedNetwork, productId, expectedMatrixId })
         });
+        if (!res.ok) throw new Error((await res.json()).message || 'Не вдалося додати товар');
         toast.success("Товар додано до мережі");
       }
       await fetchLinksOnly();
@@ -164,11 +171,11 @@ export default function NetworkProductsManager({ user }) {
     }
 
     return result;
-  }, [products, links, filterCategory, selectedNetwork, searchQuery, sortBy]);
+  }, [relevantProducts, links, filterCategory, selectedNetwork, searchQuery, sortBy, isCompanyRole, filterCompany]);
 
   // МАСОВЕ ДОДАВАННЯ
   const handleAddAllFiltered = async () => {
-    if (!selectedNetwork || isBulkProcessing) return;
+    if (!selectedNetwork || isBulkProcessing || matrixBusy || loadingIds.length) return;
 
     const unlinkedProducts = processedProducts.filter(p => {
       return !links.find(l => l.networkId === selectedNetwork && (typeof l.productId === 'object' ? l.productId._id : l.productId) === p._id);
@@ -182,12 +189,14 @@ export default function NetworkProductsManager({ user }) {
 
     setIsBulkProcessing(true);
     try {
-      await Promise.all(unlinkedProducts.map(p => 
-        fetchApi('/network-products', {
-          method: 'POST',
-          body: JSON.stringify({ networkId: selectedNetwork, productId: p._id })
-        })
-      ));
+      const results = await Promise.allSettled(unlinkedProducts.map(async p => {
+        const res = await fetchApi('/network-products', {
+          method: 'POST', body: JSON.stringify({ networkId: selectedNetwork, productId: p._id, expectedMatrixId })
+        });
+        if (!res.ok) throw new Error((await res.json()).message || 'Не вдалося додати товар');
+      }));
+      await fetchLinksOnly();
+      if (results.some(result => result.status === 'rejected')) throw new Error('Частину товарів не додано. Перевірте список і повторіть.');
       toast.success(`Успішно додано ${unlinkedProducts.length} товарів`);
       await fetchLinksOnly();
     } catch (err) {
@@ -220,7 +229,7 @@ export default function NetworkProductsManager({ user }) {
         <button 
           className="btn btn-outline-secondary d-flex align-items-center px-3" 
           onClick={fetchAll} 
-          disabled={isBulkProcessing || loadingIds.length > 0}
+          disabled={matrixBusy || isCopyModalOpen || isBulkProcessing || loadingIds.length > 0}
           style={{ height: '38px' }}
         >
           <i className="bi bi-arrow-clockwise me-2"></i> Оновити базу
@@ -233,6 +242,7 @@ export default function NetworkProductsManager({ user }) {
         <select 
           className="form-select border shadow-none"
           value={selectedNetwork} 
+          disabled={matrixBusy || isCopyModalOpen || isBulkProcessing || loadingIds.length > 0}
           onChange={e => {
             setSelectedNetwork(e.target.value);
             setSearchQuery('');
@@ -251,6 +261,11 @@ export default function NetworkProductsManager({ user }) {
           </div>
         )}
       </div>
+
+      {selectedNetwork && <AssortmentMatrices key={selectedNetwork}
+        network={networks.find(network => network._id === selectedNetwork)}
+        disabled={isCopyModalOpen || isBulkProcessing || loadingIds.length > 0}
+        onBusyChange={setMatrixBusy} onChanged={fetchAll} />}
 
       {!selectedNetwork ? (
         <div className="text-center py-5 text-muted">
@@ -337,7 +352,7 @@ export default function NetworkProductsManager({ user }) {
                 type="button"
                 className="btn btn-outline-primary d-flex align-items-center px-3" 
                 onClick={() => setIsCopyModalOpen(true)}
-                disabled={isBulkProcessing || !selectedNetwork}
+                disabled={matrixBusy || loadingIds.length > 0 || isBulkProcessing || !selectedNetwork}
                 style={{ height: '38px' }}
                 title="Скопіювати увесь асортимент з іншої торгової точки"
               >
@@ -349,7 +364,7 @@ export default function NetworkProductsManager({ user }) {
                 type="button"
                 className="btn btn-primary d-flex align-items-center px-3" 
                 onClick={handleAddAllFiltered}
-                disabled={isBulkProcessing || processedProducts.length === 0}
+                disabled={matrixBusy || loadingIds.length > 0 || isBulkProcessing || processedProducts.length === 0}
                 style={{ height: '38px' }}
               >
                 {isBulkProcessing ? (
@@ -433,7 +448,7 @@ export default function NetworkProductsManager({ user }) {
                           type="button"
                           className={`btn btn-sm rounded-pill px-3 fw-medium ${isLinked ? 'btn-outline-danger' : 'btn-outline-primary'}`}
                           onClick={() => toggleProductInNetwork(p._id, isLinked, existingLink?._id)}
-                          disabled={isBtnLoading || isBulkProcessing}
+                          disabled={matrixBusy || isCopyModalOpen || isBtnLoading || isBulkProcessing}
                           style={{ minWidth: '110px' }}
                         >
                           {isBtnLoading ? (

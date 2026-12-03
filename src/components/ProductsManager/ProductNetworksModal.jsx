@@ -70,7 +70,7 @@ export default function ProductNetworksModal({ isOpen, onClose, product, onSaved
     try {
       const res = await fetchApi(`/network-products/product/${product._id}`, {
         method: 'PUT',
-        body: JSON.stringify({ networkIds: selectedNetworkIds })
+        body: JSON.stringify({ networkIds: selectedNetworkIds, expectedMatrixIds: Object.fromEntries(networks.map(network => [network._id, network.activeMatrixId || null])) })
       });
 
       if (!res.ok) {

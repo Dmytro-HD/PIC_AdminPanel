@@ -14,6 +14,7 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import CategoryManager from './components/CategoryManager/CategoryManager';
 import UsersManager from './components/UsersManager/UsersManager';
 import Dashboard from './components/Dashboard/Dashboard';
+import PageTitle from './components/PageTitle';
 
 const ProtectedRoute = ({ isAuthenticated, currentUser, allowedRoles, children }) => {
   if (!isAuthenticated) {
@@ -74,6 +75,7 @@ function App() {
 
   return (
     <BrowserRouter>
+      <PageTitle />
       <Routes>
         <Route 
           path="/login" 

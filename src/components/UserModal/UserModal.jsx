@@ -1,9 +1,7 @@
-import { logger } from '../../utils/logger';
 import { useEffect, useState } from 'react';
-import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
 
-const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+import VisitScheduleModal from './VisitScheduleModal';
 
 export default function UserModal({ isOpen, onClose, onSave, initialData, loggedInUser }) {
   const isCompanyRole = loggedInUser?.role === 'company';
@@ -21,26 +19,8 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
     visitSchedule: [],
   });
 
-  const [availableNetworks, setAvailableNetworks] = useState([]);
-  const [isLoadingNetworks, setIsLoadingNetworks] = useState(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      const loadNetworks = async () => {
-        setIsLoadingNetworks(true);
-        try {
-          const res = await fetchApi('/networks');
-          setAvailableNetworks(await res.json());
-        } catch (err) {
-          logger.error('operation.failed', { error: err, source: 'UserModal' });
-
-        } finally {
-          setIsLoadingNetworks(false);
-        }
-      };
-      loadNetworks();
-    }
-  }, [isOpen]);
+  const [isSaving, setIsSaving] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
 
   useEffect(() => {
     if (initialData) {
@@ -72,27 +52,9 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
 
   const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
-  const handleNetworkToggle = (networkId) => {
-    setFormData(prev => {
-      const isSelected = prev.networks.includes(networkId);
-      if (isSelected) {
-        return { ...prev, networks: prev.networks.filter(id => id !== networkId), visitSchedule: prev.visitSchedule.filter(entry => entry.networkId !== networkId) };
-      } else {
-        return { ...prev, networks: [...prev.networks, networkId] };
-      }
-    });
-  };
-
-  const toggleVisitDay = (networkId, weekday) => setFormData(previous => {
-    const entry = previous.visitSchedule.find(item => item.networkId === networkId);
-    const days = entry?.weekdays || [];
-    const nextDays = days.includes(weekday) ? days.filter(day => day !== weekday) : [...days, weekday].sort();
-    const schedule = previous.visitSchedule.filter(item => item.networkId !== networkId);
-    return { ...previous, visitSchedule: nextDays.length ? [...schedule, { networkId, weekdays: nextDays }] : schedule };
-  });
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     if (!formData.name.trim() || !formData.username.trim()) return toast.warning("Ім'я та логін є обов'язковими!");
     
     if (formData.role === 'user' && !formData.company) {
@@ -113,26 +75,29 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
       delete payload.password;
     }
 
-    onSave(initialData ? initialData._id : null, payload);
+    setIsSaving(true);
+    try { await onSave(initialData ? initialData._id : null, payload); }
+    finally { setIsSaving(false); }
   };
 
   const showCompanyField = ['company', 'user'].includes(formData.role);
   const showNetworksField = formData.role !== 'guest';
 
   return (
-    <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(2px)' }}>
-      <div className="modal-dialog modal-dialog-centered">
+    <>
+    <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(2px)', visibility: scheduleOpen ? 'hidden' : 'visible' }}>
+      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div className="modal-content border-0 shadow-lg rounded-4">
           
           <div className="modal-header border-bottom-0 pb-0 pt-4 px-4">
             <h5 className="modal-title fw-bold text-dark">
               {initialData ? 'Редагувати користувача' : 'Новий користувач'}
             </h5>
-            <button type="button" className="btn-close shadow-none" onClick={onClose}></button>
+            <button type="button" className="btn-close shadow-none" onClick={onClose} disabled={isSaving}></button>
           </div>
 
           <div className="modal-body px-4 pt-3">
-            <form id="userForm" onSubmit={handleSubmit}>
+            <form id="userForm" onSubmit={handleSubmit}><fieldset disabled={isSaving}>
               
               <div className="row mb-3">
                 <div className="col-md-6">
@@ -203,42 +168,11 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
                 </div>
               )}
 
-              {/* Умовне поле Networks (тільки для User) */}
-              {showNetworksField && (
-                <div className="mb-3 p-3 bg-light rounded-3 border">
-                  <label className="form-label text-muted small fw-medium mb-2">Призначені точки (Мережі)</label>
-                  {isLoadingNetworks ? (
-                    <div className="text-muted small">Завантаження мереж...</div>
-                  ) : availableNetworks.length === 0 ? (
-                    <div className="text-muted small">Мереж ще не створено</div>
-                  ) : (
-                    <div className="network-checkbox-list" style={{ maxHeight: '150px', overflowY: 'auto' }}>
-                      {availableNetworks.map(net => (
-                        <div className="form-check mb-1" key={net._id}>
-                          <input 
-                            className="form-check-input shadow-none" 
-                            type="checkbox" 
-                            id={`net-${net._id}`}
-                            checked={formData.networks.includes(net._id)}
-                            onChange={() => handleNetworkToggle(net._id)}
-                          />
-                          <label className="form-check-label text-dark small" htmlFor={`net-${net._id}`}>
-                            {net.name} {net.address && `(${net.address})`}
-                          </label>
-                          {formData.networks.includes(net._id) && <div className="d-flex flex-wrap gap-1 mt-2 mb-3">
-                            {weekdays.map((label, index) => {
-                              const checked = formData.visitSchedule.some(entry => entry.networkId === net._id && entry.weekdays.includes(index + 1));
-                              return <button key={label} type="button" aria-pressed={checked}
-                                className={`btn btn-sm ${checked ? 'btn-primary' : 'btn-outline-secondary'}`}
-                                title={`Відвідування: ${label}`} onClick={() => toggleVisitDay(net._id, index + 1)}>{label}</button>;
-                            })}
-                          </div>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+              {showNetworksField && <div className="border rounded-3 p-3 mb-3">
+                <div className="fw-semibold mb-1">Точки та графік відвідування</div>
+                <div className="small text-muted mb-2">Призначено: {formData.networks.length} ТТ · З графіком: {formData.visitSchedule.filter(entry => entry.weekdays.length).length}</div>
+                <button type="button" className="btn btn-outline-primary" onClick={() => setScheduleOpen(true)}>Відкрити графік ТТ</button>
+              </div>}
 
               {isAdmin && (
                 <div className="form-check mb-3">
@@ -249,18 +183,21 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
                   <label className="form-check-label" htmlFor="can-view-all-networks">Дозволити перегляд усіх магазинів на клієнті</label>
                 </div>
               )}
-            </form>
+            </fieldset></form>
           </div>
 
           <div className="modal-footer border-top-0 px-4 pb-4 pt-2">
-            <button type="button" className="btn btn-light text-secondary rounded-pill px-4" onClick={onClose}>Скасувати</button>
-            <button type="submit" form="userForm" className="btn btn-primary rounded-pill px-4">
-              {initialData ? 'Зберегти зміни' : '+ Створити'}
+            <button type="button" className="btn btn-light text-secondary rounded-pill px-4" onClick={onClose} disabled={isSaving}>Скасувати</button>
+            <button type="submit" form="userForm" className="btn btn-primary rounded-pill px-4" disabled={isSaving}>
+              {isSaving ? 'Збереження…' : initialData ? 'Зберегти зміни' : '+ Створити'}
             </button>
           </div>
 
         </div>
       </div>
     </div>
+    {scheduleOpen && <VisitScheduleModal user={formData} draft onClose={() => setScheduleOpen(false)}
+      onSave={async patch => { setFormData(previous => ({ ...previous, ...patch })); return true; }} />}
+    </>
   );
 }

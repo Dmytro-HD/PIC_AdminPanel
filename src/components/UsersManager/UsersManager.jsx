@@ -1,8 +1,10 @@
 import { logger } from '../../utils/logger';
 import { useState, useEffect, useMemo } from 'react';
 import UserModal from '../UserModal/UserModal';
+import VisitScheduleModal from '../UserModal/VisitScheduleModal';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
+import { assertVisitScheduleSaved } from '../../utils/visitSchedule';
 
 export default function UsersManager({ user }) {
   const loggedInUser = user || JSON.parse(localStorage.getItem('userData') || '{}');
@@ -21,6 +23,7 @@ export default function UsersManager({ user }) {
   // Стан для модального вікна
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
+  const [scheduleUser, setScheduleUser] = useState(null);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -49,6 +52,11 @@ export default function UsersManager({ user }) {
 
   const handleSaveUser = async (id, userData) => {
     try {
+      const profileRes = await fetchApi('/users/me', { cache: 'no-store' });
+      const profile = await profileRes.json();
+      if (!profileRes.ok || !Array.isArray(profile.visitSchedule)) {
+        throw new Error('Сервер ще не підтримує графік ТТ. Оновіть і перезапустіть backend. Вибрані дні залишилися у формі.');
+      }
       if (isCompanyRole) {
         userData.company = userCompany;
         userData.role = 'user';
@@ -66,10 +74,17 @@ export default function UsersManager({ user }) {
         throw new Error(errData.message || "Помилка збереження користувача");
       }
       
+      const saved = await res.json();
+      assertVisitScheduleSaved(userData.visitSchedule, saved);
+      const verification = await fetchApi('/users', { cache: 'no-store' });
+      if (!verification.ok) throw new Error('Не вдалося перевірити збереження графіка ТТ. Повторіть спробу.');
+      const persistedUsers = await verification.json();
+      assertVisitScheduleSaved(userData.visitSchedule, persistedUsers.find(item => item._id === saved._id));
+      setUsers(persistedUsers);
       setIsModalOpen(false);
       toast.success(id ? "Користувача оновлено" : "Користувача створено");
-      fetchData();
-    } catch (err) { logger.error('operation.failed', { error: err, source: 'UsersManager' }); toast.error(err.message); }
+      return true;
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'UsersManager' }); toast.error(err.message); return false; }
   };
 
   const handleDelete = async (id) => {
@@ -234,6 +249,8 @@ export default function UsersManager({ user }) {
         />
       )}
 
+      {scheduleUser && <VisitScheduleModal user={scheduleUser} onClose={() => setScheduleUser(null)}
+        onSave={patch => handleSaveUser(scheduleUser._id, patch)} />}
       <div className="table-responsive">
         {isLoading && users.length === 0 ? (
           <div className="text-center py-5"><div className="spinner-border text-primary"></div></div>
@@ -278,6 +295,7 @@ export default function UsersManager({ user }) {
                     )}
                   </td>
                   <td className="text-end">
+                    {u.role !== 'guest' && <button className="btn btn-sm btn-outline-primary me-2" onClick={() => setScheduleUser(u)} title="Налаштувати графік ТТ">Графік</button>}
                     <button className="btn btn-sm btn-light text-primary border-0 me-2 rounded-circle action-btn" onClick={() => openEditModal(u)} title="Редагувати">
                       <i className="bi bi-pencil-square"></i>
                     </button>

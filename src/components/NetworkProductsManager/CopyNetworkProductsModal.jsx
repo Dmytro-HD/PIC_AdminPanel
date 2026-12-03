@@ -52,7 +52,9 @@ export default function CopyNetworkProductsModal({ isOpen, onClose, networks, ta
         body: JSON.stringify({
           sourceNetworkId,
           targetNetworkId,
-          mode
+          mode,
+          expectedMatrixId: targetNetwork?.activeMatrixId || null,
+          expectedSourceMatrixId: networks.find(network => network._id === sourceNetworkId)?.activeMatrixId || null
         })
       });
 
