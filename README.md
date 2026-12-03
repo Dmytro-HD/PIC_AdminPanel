@@ -1,16 +1,18 @@
-# React + Vite
+# PIC admin panel
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+`npm install`, налаштуйте `.env` за `.env.example`, потім `npm run dev`.
 
-Currently, two official plugins are available:
+# Логування
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+`npm test` перевіряє логи та API-клієнт (Node.js 24+); `npm run build` збирає production-версію.
+Налаштування наведено в `.env.example`. `VITE_LOG_LEVEL` приймає `debug`, `info`, `warn`,
+`error`, `silent`; типово `debug` у розробці та `warn` у production.
 
-## React Compiler
+JSON-записи видно в консолі браузера. Кожний API-запит, включно з входом,
+передає `X-Request-ID` і записує статус та тривалість. 4xx — `warn`, 5xx — `error`,
+мережеві збої — `warn`, скасування — `debug`. Помилки React і необроблені помилки
+браузера також потрапляють до структурованих логів. Глобальні слухачі прибираються при HMR.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Токени, паролі, тіла, заголовки, query-параметри й тексти помилок не записуються.
+Stack frames доступні лише у розробці. Логи автоматично не надсилаються на сервер.
+Усі `VITE_*` налаштування публічні; секретів у них бути не повинно.

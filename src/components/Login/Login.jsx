@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import './Login.css';
+import { fetchApi } from '../../utils/api';
+import { logger } from '../../utils/logger';
 
-const Login = ({ apiUrl, onLogin }) => {
+const Login = ({ onLogin }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -14,11 +16,11 @@ const Login = ({ apiUrl, onLogin }) => {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${apiUrl}/users/login`, {
+      const response = await fetchApi('/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password }),
-      });
+      }, { authenticated: false });
       
       const data = await response.json();
 
@@ -36,6 +38,7 @@ const Login = ({ apiUrl, onLogin }) => {
         setError(data.message || 'Помилка доступу: перевірте ім\'я користувача та пароль');
       }
     } catch (err) {
+      logger.error('auth.login.failed', { error: err, source: 'Login' });
       setError('Сервер не відповідає. Зачекайте декілька секунд і спробуйте знову.');
     } finally {
       setIsLoading(false);

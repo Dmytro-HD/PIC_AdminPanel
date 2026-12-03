@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useState, useEffect } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
@@ -33,7 +34,8 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData, use
           const data = await res.json();
           setCategories(data.filter(c => c && c.isActive !== false));
         } catch (err) {
-          console.error("Не вдалося завантажити категорії", err);
+          logger.error('operation.failed', { error: err, source: 'ProductModal' });
+
         } finally {
           setIsLoadingCats(false);
         }
@@ -149,6 +151,7 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData, use
       setNewCatEn('');
       setNewCatUk('');
     } catch (err) {
+      logger.error('operation.failed', { error: err, source: 'ProductModal' });
       toast.error(err.message);
     }
   };

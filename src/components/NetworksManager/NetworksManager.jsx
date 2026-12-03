@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useState, useEffect, useMemo } from 'react';
 import NetworkModal from '../NetworkModal/NetworkModal';
 import { fetchApi } from '../../utils/api';
@@ -19,7 +20,7 @@ export default function NetworksManager() {
       if (!res.ok) throw new Error("Помилка завантаження мереж");
       const data = await res.json();
       setNetworks(data);
-    } catch (err) { toast.error(err.message || "Помилка завантаження мереж"); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'NetworksManager' }); toast.error(err.message || "Помилка завантаження мереж"); }
     finally { setIsLoading(false); }
   };
 
@@ -50,7 +51,7 @@ export default function NetworksManager() {
       setIsModalOpen(false);
       toast.success(id ? "Мережу оновлено" : "Мережу створено");
       fetchData();
-    } catch (err) { toast.error(err.message); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'NetworksManager' }); toast.error(err.message); }
   };
 
   const handleDelete = async (id) => {
@@ -60,7 +61,7 @@ export default function NetworksManager() {
       if (!res.ok) throw new Error("Помилка видалення мережі");
       toast.success("Мережу видалено");
       fetchData();
-    } catch (err) { toast.error(err.message || "Помилка видалення"); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'NetworksManager' }); toast.error(err.message || "Помилка видалення"); }
   };
 
   // Логіка сортування

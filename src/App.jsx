@@ -80,7 +80,7 @@ function App() {
           element={
             isAuthenticated 
               ? <Navigate to="/" replace /> 
-              : <Login apiUrl={import.meta.env.VITE_BACKEND_API_URL} onLogin={handleLogin} />
+              : <Login onLogin={handleLogin} />
           } 
         />
 

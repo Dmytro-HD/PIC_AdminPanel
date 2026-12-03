@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useState, useEffect, useMemo } from 'react';
 import UserModal from '../UserModal/UserModal';
 import { fetchApi } from '../../utils/api';
@@ -29,6 +30,7 @@ export default function UsersManager({ user }) {
       const data = await res.json();
       setUsers(data);
     } catch (err) {
+      logger.error('operation.failed', { error: err, source: 'UsersManager' });
       toast.error(err.message);
     } finally {
       setIsLoading(false);
@@ -67,7 +69,7 @@ export default function UsersManager({ user }) {
       setIsModalOpen(false);
       toast.success(id ? "Користувача оновлено" : "Користувача створено");
       fetchData();
-    } catch (err) { toast.error(err.message); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'UsersManager' }); toast.error(err.message); }
   };
 
   const handleDelete = async (id) => {
@@ -77,7 +79,7 @@ export default function UsersManager({ user }) {
       if (!res.ok) throw new Error("Помилка видалення");
       toast.success("Акаунт користувача успішно видалено");
       fetchData();
-    } catch (err) { toast.error(err.message || "Помилка видалення акаунта"); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'UsersManager' }); toast.error(err.message || "Помилка видалення акаунта"); }
   };
 
   // Розумна фільтрація, пошук та сортування

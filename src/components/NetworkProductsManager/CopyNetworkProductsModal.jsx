@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useState, useMemo } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
@@ -65,6 +66,7 @@ export default function CopyNetworkProductsModal({ isOpen, onClose, networks, ta
       onSuccess();
       onClose();
     } catch (err) {
+      logger.error('operation.failed', { error: err, source: 'CopyNetworkProductsModal' });
       toast.error(err.message);
     } finally {
       setIsSubmitting(false);

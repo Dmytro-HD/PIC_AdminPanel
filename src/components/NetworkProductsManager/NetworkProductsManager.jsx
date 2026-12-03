@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useState, useEffect, useMemo } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
@@ -38,7 +39,7 @@ export default function NetworkProductsManager({ user }) {
       setLinks(await linksRes.json());
       setProducts(await prodsRes.json());
       setNetworks(await netsRes.json());
-    } catch (err) { toast.error("Помилка завантаження даних"); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'NetworkProductsManager' }); toast.error("Помилка завантаження даних"); }
     finally { setIsLoading(false); }
   };
 
@@ -46,7 +47,7 @@ export default function NetworkProductsManager({ user }) {
     try {
       const res = await fetchApi('/network-products');
       setLinks(await res.json());
-    } catch (err) { console.error("Помилка оновлення зв'язків"); }
+    } catch (err) {  logger.error('operation.failed', { error: err, source: 'NetworkProductsManager' }); }
   };
 
   useEffect(() => { fetchAll(); }, []);
@@ -100,6 +101,7 @@ export default function NetworkProductsManager({ user }) {
       }
       await fetchLinksOnly();
     } catch (err) { 
+      logger.error('operation.failed', { error: err, source: 'NetworkProductsManager' });
       toast.error("Помилка синхронізації з сервером"); 
       await fetchLinksOnly();
     } finally {
@@ -189,6 +191,7 @@ export default function NetworkProductsManager({ user }) {
       toast.success(`Успішно додано ${unlinkedProducts.length} товарів`);
       await fetchLinksOnly();
     } catch (err) {
+      logger.error('operation.failed', { error: err, source: 'NetworkProductsManager' });
       toast.error("Виникла помилка під час масового додавання");
     } finally {
       setIsBulkProcessing(false);

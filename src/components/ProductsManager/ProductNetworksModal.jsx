@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useState, useEffect, useMemo } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
@@ -25,6 +26,7 @@ export default function ProductNetworksModal({ isOpen, onClose, product, onSaved
           setNetworks(netsData);
           setSelectedNetworkIds(linkedNetIds.map(String));
         } catch (err) {
+          logger.error('operation.failed', { error: err, source: 'ProductNetworksModal' });
           toast.error("Помилка завантаження точок продажу");
         } finally {
           setIsLoading(false);
@@ -80,6 +82,7 @@ export default function ProductNetworksModal({ isOpen, onClose, product, onSaved
       if (onSaved) onSaved();
       onClose();
     } catch (err) {
+      logger.error('operation.failed', { error: err, source: 'ProductNetworksModal' });
       toast.error(err.message);
     } finally {
       setIsSaving(false);

@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useState, useEffect, useMemo } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
@@ -21,7 +22,8 @@ export default function CategoryManager() {
       const data = await res.json();
       setCategories(data);
     } catch (err) {
-      console.error(err);
+      logger.error('operation.failed', { error: err, source: 'CategoryManager' });
+
       toast.error("Помилка завантаження категорій");
     } finally {
       setIsLoading(false);
@@ -45,7 +47,7 @@ export default function CategoryManager() {
       setIsModalOpen(false);
       toast.success(id ? "Категорію оновлено" : "Категорію створено");
       fetchData();
-    } catch (err) { toast.error(err.message); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'CategoryManager' }); toast.error(err.message); }
   };
 
   const handleDelete = async (id) => {
@@ -55,7 +57,7 @@ export default function CategoryManager() {
       if (!res.ok) throw new Error("Помилка видалення");
       toast.success("Категорію видалено");
       fetchData();
-    } catch (err) { toast.error(err.message || "Помилка видалення"); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'CategoryManager' }); toast.error(err.message || "Помилка видалення"); }
   };
 
   // Логіка сортування

@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchApi } from '../../utils/api';
@@ -120,7 +121,9 @@ export default function Dashboard({ user }) {
         }
 
       } catch (err) {
-        console.error("Помилка завантаження дашборду:", err);
+
+        logger.error('operation.failed', { error: err, source: 'Dashboard' });
+
       } finally {
         setIsLoading(false);
       }

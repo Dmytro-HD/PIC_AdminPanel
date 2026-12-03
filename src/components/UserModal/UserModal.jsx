@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useEffect, useState } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
@@ -26,7 +27,8 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
           const res = await fetchApi('/networks');
           setAvailableNetworks(await res.json());
         } catch (err) {
-          console.error("Помилка завантаження мереж", err);
+          logger.error('operation.failed', { error: err, source: 'UserModal' });
+
         } finally {
           setIsLoadingNetworks(false);
         }

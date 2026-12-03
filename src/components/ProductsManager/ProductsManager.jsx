@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger';
 import { useState, useEffect, useMemo } from 'react';
 import ProductModal from '../ProductModal/ProductModal';
 import ProductNetworksModal from './ProductNetworksModal';
@@ -39,7 +40,8 @@ export default function ProductsManager({ user }) {
       const data = await res.json();
       setProducts(data);
     } catch (err) {
-      console.error(err);
+      logger.error('operation.failed', { error: err, source: 'ProductsManager' });
+
       toast.error("Помилка завантаження товарів");
     } finally {
       setIsLoading(false);
@@ -74,6 +76,7 @@ export default function ProductsManager({ user }) {
       toast.success(id ? "Зміни збережено" : "Товар успішно додано");
       fetchData();
     } catch (err) { 
+      logger.error('operation.failed', { error: err, source: 'ProductsManager' });
       toast.error(err.message); 
     }
   };
@@ -88,7 +91,7 @@ export default function ProductsManager({ user }) {
       }
       toast.success("Товар видалено");
       fetchData();
-    } catch (err) { toast.error(err.message); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'ProductsManager' }); toast.error(err.message); }
   };
 
   const toggleProductStatus = async (product) => {
@@ -104,7 +107,7 @@ export default function ProductsManager({ user }) {
       }
       toast.success(newStatus ? "Товар активовано" : "Товар деактивовано");
       fetchData();
-    } catch (err) { toast.error(err.message); }
+    } catch (err) { logger.error('operation.failed', { error: err, source: 'ProductsManager' }); toast.error(err.message); }
   };
 
   // Хелпер для назви категорії
