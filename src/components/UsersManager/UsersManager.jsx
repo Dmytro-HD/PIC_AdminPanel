@@ -268,6 +268,7 @@ export default function UsersManager({ user }) {
                   </td>
                   <td>{renderRoleBadge(u.role)}</td>
                   <td>
+                    {(u.role === 'admin' || u.canViewAllNetworks) && <span className="badge bg-primary me-1">Усі магазини</span>}
                     {u.networks?.length > 0 ? (
                       <span className="badge bg-light text-secondary border rounded-pill">
                         {u.networks.length} точок

@@ -3,8 +3,11 @@ import { useEffect, useState } from 'react';
 import { fetchApi } from '../../utils/api';
 import { toast } from '../../context/ToastContext';
 
+const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+
 export default function UserModal({ isOpen, onClose, onSave, initialData, loggedInUser }) {
   const isCompanyRole = loggedInUser?.role === 'company';
+  const isAdmin = loggedInUser?.role === 'admin';
   const userCompany = loggedInUser?.company || '';
 
   const [formData, setFormData] = useState({
@@ -13,7 +16,9 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
     password: '', 
     role: isCompanyRole ? 'user' : 'guest',
     company: isCompanyRole ? userCompany : '',
-    networks: []
+    networks: [],
+    canViewAllNetworks: false,
+    visitSchedule: [],
   });
 
   const [availableNetworks, setAvailableNetworks] = useState([]);
@@ -45,7 +50,9 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
         password: '',
         role: isCompanyRole ? 'user' : (initialData.role || 'guest'),
         company: isCompanyRole ? userCompany : (initialData.company || ''),
-        networks: initialData.networks || []
+        networks: initialData.networks || [],
+        canViewAllNetworks: initialData.canViewAllNetworks === true,
+        visitSchedule: initialData.visitSchedule || [],
       });
     } else {
       setFormData({ 
@@ -54,7 +61,9 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
         password: '', 
         role: isCompanyRole ? 'user' : 'guest', 
         company: isCompanyRole ? userCompany : '', 
-        networks: [] 
+        networks: [],
+        canViewAllNetworks: false,
+        visitSchedule: [],
       });
     }
   }, [initialData, isOpen, isCompanyRole, userCompany]);
@@ -67,12 +76,20 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
     setFormData(prev => {
       const isSelected = prev.networks.includes(networkId);
       if (isSelected) {
-        return { ...prev, networks: prev.networks.filter(id => id !== networkId) };
+        return { ...prev, networks: prev.networks.filter(id => id !== networkId), visitSchedule: prev.visitSchedule.filter(entry => entry.networkId !== networkId) };
       } else {
         return { ...prev, networks: [...prev.networks, networkId] };
       }
     });
   };
+
+  const toggleVisitDay = (networkId, weekday) => setFormData(previous => {
+    const entry = previous.visitSchedule.find(item => item.networkId === networkId);
+    const days = entry?.weekdays || [];
+    const nextDays = days.includes(weekday) ? days.filter(day => day !== weekday) : [...days, weekday].sort();
+    const schedule = previous.visitSchedule.filter(item => item.networkId !== networkId);
+    return { ...previous, visitSchedule: nextDays.length ? [...schedule, { networkId, weekdays: nextDays }] : schedule };
+  });
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -87,9 +104,10 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
     }
 
     const payload = { ...formData };
+    if (!isAdmin) delete payload.canViewAllNetworks;
     
     if (formData.role !== 'user' && formData.role !== 'company') payload.company = '';
-    if (formData.role !== 'user') payload.networks = [];
+    if (formData.role === 'guest') { payload.networks = []; payload.visitSchedule = []; }
     
     if (initialData && !payload.password) {
       delete payload.password;
@@ -99,7 +117,7 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
   };
 
   const showCompanyField = ['company', 'user'].includes(formData.role);
-  const showNetworksField = formData.role === 'user';
+  const showNetworksField = formData.role !== 'guest';
 
   return (
     <div className="modal fade show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(2px)' }}>
@@ -207,6 +225,14 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
                           <label className="form-check-label text-dark small" htmlFor={`net-${net._id}`}>
                             {net.name} {net.address && `(${net.address})`}
                           </label>
+                          {formData.networks.includes(net._id) && <div className="d-flex flex-wrap gap-1 mt-2 mb-3">
+                            {weekdays.map((label, index) => {
+                              const checked = formData.visitSchedule.some(entry => entry.networkId === net._id && entry.weekdays.includes(index + 1));
+                              return <button key={label} type="button" aria-pressed={checked}
+                                className={`btn btn-sm ${checked ? 'btn-primary' : 'btn-outline-secondary'}`}
+                                title={`Відвідування: ${label}`} onClick={() => toggleVisitDay(net._id, index + 1)}>{label}</button>;
+                            })}
+                          </div>}
                         </div>
                       ))}
                     </div>
@@ -214,6 +240,15 @@ export default function UserModal({ isOpen, onClose, onSave, initialData, logged
                 </div>
               )}
 
+              {isAdmin && (
+                <div className="form-check mb-3">
+                  <input className="form-check-input" type="checkbox" id="can-view-all-networks"
+                    checked={formData.role === 'admin' || formData.canViewAllNetworks}
+                    disabled={formData.role === 'admin'}
+                    onChange={event => setFormData(previous => ({ ...previous, canViewAllNetworks: event.target.checked }))} />
+                  <label className="form-check-label" htmlFor="can-view-all-networks">Дозволити перегляд усіх магазинів на клієнті</label>
+                </div>
+              )}
             </form>
           </div>
 
