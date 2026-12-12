@@ -15,6 +15,7 @@ import CategoryManager from './components/CategoryManager/CategoryManager';
 import UsersManager from './components/UsersManager/UsersManager';
 import Dashboard from './components/Dashboard/Dashboard';
 import PageTitle from './components/PageTitle';
+import AppReleases from './components/AppReleases/AppReleases';
 
 const ProtectedRoute = ({ isAuthenticated, currentUser, allowedRoles, children }) => {
   if (!isAuthenticated) {
@@ -95,6 +96,11 @@ function App() {
           }
         >
           <Route index element={<Dashboard user={currentUser} />} />
+          <Route path="app-releases" element={
+            <ProtectedRoute isAuthenticated={isAuthenticated} currentUser={currentUser} allowedRoles={['admin']}>
+              <AppReleases />
+            </ProtectedRoute>
+          } />
           <Route path="products" element={<ProductsManager user={currentUser} />} />
           
           {/* Сторінка категорій — доступна тільки для Admin */}
